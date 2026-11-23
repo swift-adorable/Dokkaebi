@@ -188,11 +188,18 @@ public class WorldMapUI : MonoBehaviour
     }
 
     /// <summary>글자를 지도 위에서 읽히게 — 검은 테 + 아래 그림자 (참고 그림의 흰 글씨).</summary>
-    private static Text Inked(Text label, float outline = 2f)
+    private static Text Inked(Text label, float outline = 2.5f)
     {
+        // 2026-11-23 사용자 「전체지도 글자 폰트들이 잘 안 보여」 — 테를 두 겹(대각선 + 상하좌우)으로 두껍고 고르게
         var o = label.gameObject.AddComponent<Outline>();
-        o.effectColor = new Color(0f, 0f, 0f, 0.9f);
+        o.effectColor = new Color(0f, 0f, 0f, 0.95f);
         o.effectDistance = new Vector2(outline, -outline);
+        var o2 = label.gameObject.AddComponent<Outline>();
+        o2.effectColor = new Color(0f, 0f, 0f, 0.95f);
+        o2.effectDistance = new Vector2(outline * 1.2f, 0f);
+        var o3 = label.gameObject.AddComponent<Outline>();
+        o3.effectColor = new Color(0f, 0f, 0f, 0.95f);
+        o3.effectDistance = new Vector2(0f, outline * 1.2f);
         var s = label.gameObject.AddComponent<Shadow>();
         s.effectColor = new Color(0f, 0f, 0f, 0.55f);
         s.effectDistance = new Vector2(0f, -outline * 2f);
@@ -288,8 +295,7 @@ public class WorldMapUI : MonoBehaviour
         objectiveLabel = Inked(UIFactory.CreateLabel(bar, "", 22, FontStyle.Bold,
             new Vector2(0.15f, 0f), new Vector2(0.85f, 0.26f), TextAnchor.MiddleCenter, QuestColor));
 
-        Button backButton = RoundButton(bar, "‹", new Vector2(0f, 1f), new Vector2(18f, -18f), Hide, 44);
-        backButton.name = "Back";
+        // 왼쪽 위 「‹」 닫기는 없앴다 — 오른쪽 위 ✕ 하나만 (2026-11-23 사용자 「닫기 버튼이 두 개」)
 
         Button close = RoundButton(bar, "✕", new Vector2(1f, 1f), new Vector2(-18f, -18f), Hide, 34);
         close.name = "Close";
@@ -330,13 +336,14 @@ public class WorldMapUI : MonoBehaviour
         Text title = UIFactory.CreateLabel(panel.transform, "지도 표시", 22, FontStyle.Bold,
             new Vector2(0f, 1f), new Vector2(0f, 1f), TextAnchor.MiddleLeft, Ink);
         title.rectTransform.pivot = new Vector2(0f, 1f);
-        title.rectTransform.sizeDelta = new Vector2(120f, 40f);
+        title.rectTransform.sizeDelta = new Vector2(150f, 40f);   // 접기 화살표(▾)까지 들어가게
+        title.horizontalOverflow = HorizontalWrapMode.Overflow;
         title.rectTransform.anchoredPosition = new Vector2(LegendPad, -4f);
 
         Text hint = UIFactory.CreateLabel(panel.transform, "두 번 눌러 표시 · 다시 두 번 지움 · 끌어서 이동", 15,
             FontStyle.Normal, new Vector2(0f, 1f), new Vector2(1f, 1f), TextAnchor.MiddleLeft, InkDim);
         hint.rectTransform.pivot = new Vector2(0f, 1f);
-        hint.rectTransform.offsetMin = new Vector2(LegendPad + 116f, -44f);
+        hint.rectTransform.offsetMin = new Vector2(LegendPad + 146f, -44f);
         hint.rectTransform.offsetMax = new Vector2(-LegendPad, -4f);
 
         // 아이콘 설명 한 줄 (2026-11-23 · 덕코프 지도 비교 — 잠긴 곳 · 소문 · 집터 이름이 무엇인지 설명이 없었다)
@@ -358,7 +365,24 @@ public class WorldMapUI : MonoBehaviour
         AddFilter(panel.transform, Layer.Fallen, UISprites.Glyph.Circle, "", "쓰러진 자리", MapLootMarks.FallenColor, ref x);
         AddTool(panel.transform, UISprites.Glyph.Hexagon, "", "목표로", QuestColor, GoToObjective, ref x);   // 길목(▲)과 겹치지 않게 육각
         AddTool(panel.transform, UISprites.Glyph.Square, "", "마커 목록", MinimapUI.MarkerColor, ToggleMarkerList, ref x);
+
+        // 【접고 펴기】 (2026-11-23 사용자 「지도 표시는 열고 닫을 수 있게」) — 제목을 누르면 제목 한 줄만 남기고 접는다.
+        var body = new List<GameObject>();
+        foreach (Transform child in panel.transform) if (child != title.transform) body.Add(child.gameObject);
+        title.text = "지도 표시 ▾";
+        title.raycastTarget = true;
+        var fold = title.gameObject.AddComponent<Button>();
+        fold.targetGraphic = title;
+        fold.onClick.AddListener(() =>
+        {
+            legendFolded = !legendFolded;
+            foreach (GameObject g in body) if (g != null) g.SetActive(!legendFolded);
+            title.text = legendFolded ? "지도 표시 ▸" : "지도 표시 ▾";
+            panel.rectTransform.sizeDelta = new Vector2(legendFolded ? 170f : width, legendFolded ? 44f : LegendHeight);
+        });
     }
+
+    private bool legendFolded;
 
     private void AddFilter(Transform bar, Layer layer, UISprites.Glyph shape, string inner, string label, Color color, ref float x)
     {
@@ -861,7 +885,7 @@ public class WorldMapUI : MonoBehaviour
                 filterButtons[i].color = shown[i] ? ButtonOn : ButtonOff;
 
         outlineLayer.gameObject.SetActive(Shown(Layer.Quest));
-        questPanel.gameObject.SetActive(Shown(Layer.Quest) && hasQuestRows);
+        questPanel.gameObject.SetActive(false);   // 전체 지도에서는 퀘스트 목록을 띄우지 않는다 (2026-11-23 사용자) — 지도 위 「!」 는 그대로
 
         PlaceZoneNames(runtime, size);
         PlaceLandmarkNames(runtime, size);
@@ -937,7 +961,7 @@ public class WorldMapUI : MonoBehaviour
             playerMarker.gameObject.SetActive(false);
         }
 
-        SetText(markerCount, $"표시 {markers.Count}/{MapTable.MaxMarkers}");
+        SetText(markerCount, $"마커 {markers.Count}/{MapTable.MaxMarkers}");   // 「표시 1/5」 가 무엇인지 몰랐다 (2026-11-23)
 
         RaidConditions night = RaidManager.Current;
         SetText(moonLabel, night.lunar ? MoonTable.Name(night.moon) : string.Empty);
@@ -969,7 +993,7 @@ public class WorldMapUI : MonoBehaviour
 
             while (zoneLabels.Count <= used)
             {
-                Text t = Inked(UIFactory.CreateLabel(zoneLabelLayer, "", 30, FontStyle.Bold,
+                Text t = Inked(UIFactory.CreateLabel(zoneLabelLayer, "", 34, FontStyle.Bold,
                     new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), TextAnchor.MiddleCenter, Color.white), 2.5f);
                 t.rectTransform.sizeDelta = new Vector2(360f, 44f);
                 t.horizontalOverflow = HorizontalWrapMode.Overflow;
@@ -1022,7 +1046,7 @@ public class WorldMapUI : MonoBehaviour
             string name = a.Label;
             int dash = name != null ? name.IndexOf('—') : -1;
             if (dash > 0) name = name.Substring(0, dash).Trim();
-            Put(a.Position, name, 22, new Color(1f, 0.93f, 0.72f), 0f);
+            Put(a.Position, name, 26, new Color(1f, 0.93f, 0.72f), 0f);
         }
 
         var zones = new HashSet<string>();
@@ -1031,7 +1055,7 @@ public class WorldMapUI : MonoBehaviour
         {
             if (!StoryManager.Progress.HasSeen(StoryTable.EnterEvent(zoneId))) continue;
             foreach (LockSite site in LockSiteTable.OpenHouses(runtime.Map, zoneId))
-                Put(new Vector3(site.Center.x, 0f, site.Center.y), site.Name, 17, new Color(0.92f, 0.92f, 0.92f), -6f);
+                Put(new Vector3(site.Center.x, 0f, site.Center.y), site.Name, 21, Color.white, -6f);
         }
 
         for (int i = used; i < placeLabels.Count; i++)
@@ -1148,14 +1172,14 @@ public class WorldMapUI : MonoBehaviour
         inner.verticalOverflow = VerticalWrapMode.Overflow;
 
         // 이름표 — 참고 그림처럼 아이콘 바로 아래 · 검은 테두리 흰 글자.
-        Text label = UIFactory.CreateLabel(rect, "", 20, FontStyle.Bold,
+        Text label = UIFactory.CreateLabel(rect, "", 22, FontStyle.Bold,
             new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), TextAnchor.UpperCenter, Ink);
         label.rectTransform.pivot = new Vector2(0.5f, 1f);
         label.rectTransform.sizeDelta = new Vector2(220f, 28f);
         label.rectTransform.anchoredPosition = new Vector2(0f, -2f);
         label.horizontalOverflow = HorizontalWrapMode.Overflow;
         label.raycastTarget = false;
-        label.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.9f);
+        Inked(label, 2f);
 
         return new MapIcon { root = rect.gameObject, rect = rect, shape = shape, inner = inner, label = label };
     }

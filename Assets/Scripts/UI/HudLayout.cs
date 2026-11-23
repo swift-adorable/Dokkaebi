@@ -10,7 +10,7 @@ public static class HudLayout
     public const float Margin = 10f;
 
     /// <summary>미니맵 한 변 (캔버스 픽셀 · 1920 × 1080 기준).</summary>
-    public const float MinimapSize = 250f;
+    public const float MinimapSize = 310f;   // 2026-11-23 사용자 「미니 맵 크기는 조금 더 키워줘」 250 → 310
 
     /// <summary>지금 씬에 미니맵이 뜨는가 — 장 맵 씬.</summary>
     public static bool HasMinimap => ZoneMapTable.IsMapScene(SceneManager.GetActiveScene().name);

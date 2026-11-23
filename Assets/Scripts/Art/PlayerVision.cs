@@ -98,8 +98,8 @@ public class PlayerVision : MonoBehaviour
             float t = Mathf.InverseLerp(half + ConeSoftDegrees * 0.5f, half - ConeSoftDegrees * 0.5f, delta);
             float len = Mathf.Lerp(NearRadius, view, t);
             var dir = new Vector3(Mathf.Sin(a * Mathf.Deg2Rad), 0f, Mathf.Cos(a * Mathf.Deg2Rad));
-            if (Physics.Raycast(eye, dir, out RaycastHit hit, len, GameLayers.ShotBlockMask, QueryTriggerInteraction.Ignore))
-                len = Mathf.Min(len, hit.distance + WallBleed);
+            float block = NearestWall(dir, len);
+            if (block < len) len = Mathf.Min(len, block + WallBleed);
             rayLen[i] = len;
         }
         rayLen[Rays] = rayLen[0];
@@ -113,6 +113,31 @@ public class PlayerVision : MonoBehaviour
         Shader.SetGlobalFloat(LitId, Lit);
 
         HideUnseenEnemies();
+    }
+
+    // 【시선을 막는 것은 건물만】 (2026-11-23 사용자 「시야 각에 의해서 생기는 사물 그림자는 없애줘」) —
+    // 나무 밑동 · 바위 · 대숲 · 숲 덩어리도 Obstacle 층이라 그 뒤에 어두운 쐐기(그림자)가 생겼다.
+    // 집터 벽 · 담(LockedSite), 맵 건물 덩어리(헛간 · 방앗간 Building_*), 맵 경계(Boundary_*)만 막는다.
+    private readonly RaycastHit[] hits = new RaycastHit[16];
+    private readonly Dictionary<Collider, bool> wallCache = new();
+
+    private float NearestWall(Vector3 dir, float len)
+    {
+        int n = Physics.RaycastNonAlloc(eye, dir, hits, len, GameLayers.ShotBlockMask, QueryTriggerInteraction.Ignore);
+        float best = float.MaxValue;
+        for (int i = 0; i < n; i++)
+        {
+            Collider c = hits[i].collider;
+            if (c == null || hits[i].distance >= best) continue;
+            if (!wallCache.TryGetValue(c, out bool wall))
+            {
+                wall = c.GetComponentInParent<LockedSite>() != null || c.name.StartsWith("Building_") || c.name.StartsWith("Boundary_");
+                if (wallCache.Count > 4096) wallCache.Clear();
+                wallCache[c] = wall;
+            }
+            if (wall) best = hits[i].distance;
+        }
+        return best;
     }
 
     /// <summary>조준을 놓은 뒤 이동 방향으로 돌아가기까지(초).</summary>
