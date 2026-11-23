@@ -203,6 +203,52 @@ public sealed class MapRender3D : System.IDisposable
             }
     }
 
+    // ── 집터 마당 접지 그늘 ─────────────────────────────────────
+
+    /// <summary>
+    /// 【담 안쪽 그늘】 (결정 2-157 ⑧) — 집터 담 안쪽을 따라 마당에 1.6m 짜리 어두운 띠(접지 그늘)를 깐다. 마당 바로 위에 깔려
+    /// 채 · 기단이 그 위를 덮으면 저절로 가려진다. 반투명 띠라 찍는 동안만 있다.
+    /// </summary>
+    public void YardShade(Rect site, float inset = 0.35f, float band = 1.6f, float strength = 0.5f)
+    {
+        var v = new List<Vector3>(); var c = new List<Color>(); var t = new List<int>();
+        const float Y = 0.05f;
+        Rect a = Rect.MinMaxRect(site.xMin + inset, site.yMin + inset, site.xMax - inset, site.yMax - inset);
+        Rect b = Rect.MinMaxRect(a.xMin + band, a.yMin + band, a.xMax - band, a.yMax - band);
+        if (b.width <= 0f || b.height <= 0f) return;
+        Vector3 P(float x, float z) => new(x, Y, z);
+        var outer = new[] { P(a.xMin, a.yMin), P(a.xMax, a.yMin), P(a.xMax, a.yMax), P(a.xMin, a.yMax) };
+        var inner = new[] { P(b.xMin, b.yMin), P(b.xMax, b.yMin), P(b.xMax, b.yMax), P(b.xMin, b.yMax) };
+        var dark = new Color(0.05f, 0.04f, 0.03f, strength);
+        var clear = new Color(0.05f, 0.04f, 0.03f, 0f);
+        for (int k = 0; k < 4; k++)
+        {
+            int o = v.Count, n = (k + 1) % 4;
+            v.Add(outer[k]); v.Add(outer[n]); v.Add(inner[n]); v.Add(inner[k]);
+            c.Add(dark); c.Add(dark); c.Add(clear); c.Add(clear);
+            t.AddRange(new[] { o, o + 2, o + 1, o, o + 3, o + 2 });   // 위에서 보이는 감김
+        }
+        var mesh = new Mesh { hideFlags = HideFlags.HideAndDontSave };
+        mesh.SetVertices(v); mesh.SetColors(c); mesh.SetTriangles(t, 0);
+        mesh.RecalculateBounds();
+        owned.Add(mesh);
+        if (shadeMat == null)
+        {
+            shadeMat = new Material(Shader.Find("Sprites/Default")) { hideFlags = HideFlags.HideAndDontSave };
+            shadeMat.SetInt("_Cull", 0);
+            owned.Add(shadeMat);
+        }
+        var go = new GameObject("YardShade") { hideFlags = HideFlags.HideAndDontSave, layer = Layer };
+        go.transform.SetParent(root.transform, false);
+        go.AddComponent<MeshFilter>().sharedMesh = mesh;
+        var r = go.AddComponent<MeshRenderer>();
+        r.sharedMaterial = shadeMat;
+        r.shadowCastingMode = ShadowCastingMode.Off;
+        r.receiveShadows = false;
+    }
+
+    private Material shadeMat;
+
     // ── 땅 ────────────────────────────────────────────────────────
 
     private void BuildGround(List<(Vector2 c, float r)> contact)

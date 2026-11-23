@@ -253,6 +253,10 @@ public static class MapPhotoBaker
                 foreach (Transform t in g.GetComponentsInChildren<Transform>(true))
                     if (t.gameObject.layer != ui && t.gameObject.layer != pixel)
                         t.gameObject.layer = MapRender3D.Layer;
+        var bakeMats = HouseBakeMaterials(houses);
+        foreach (ZoneArea area in map.Areas)
+            foreach (LockSite site in LockSiteTable.OpenHouses(map, area.ZoneId))
+                model.YardShade(site.Footprint);
 
         var lights = new List<Light>();
         foreach (Light l in Object.FindObjectsByType<Light>(FindObjectsInactive.Exclude))
@@ -267,7 +271,7 @@ public static class MapPhotoBaker
         sun.shadowStrength = 0.78f;
         sun.shadowBias = 0.05f;
         sun.shadowNormalBias = 0.4f;
-        sunObject.transform.rotation = Quaternion.Euler(52f, 135f, 0f);   // 북서에서 비춰 그림자는 남동으로
+        sunObject.transform.rotation = Quaternion.Euler(HouseSunElevation, 135f, 0f);   // 북서에서 비춰 그림자는 남동으로 — 낮게 비춰 지붕 비탈 · 담 그림자가 읽히게
 
         // 주변광 — 위(하늘)는 밝고 푸르게, 아래는 어둡게 (갓 밑이 저절로 그늘진다)
         AmbientMode ambMode = RenderSettings.ambientMode;
@@ -349,6 +353,7 @@ public static class MapPhotoBaker
             RenderSettings.ambientIntensity = ambIntensity;
             RenderSettings.fog = fog;
             foreach (Light l in lights) if (l != null) l.enabled = true;
+            foreach (Object o in bakeMats) if (o != null) Object.DestroyImmediate(o);
         }
 
         // 2배 → 1배 (2 × 2 평균)
@@ -371,6 +376,85 @@ public static class MapPhotoBaker
         tex.Apply(false);
         return tex;
     }
+
+    /// <summary>찍는 해 높이(도) — 2026-11-23 집이 입체로 읽히게 52 → 40.</summary>
+    private const float HouseSunElevation = 40f;
+
+    /// <summary>
+    /// 【집을 입체로】 (결정 2-157 ⑧) — 찍으려고 잠깐 세운 집의 재질만 복제해 바꾼다. 게임이 쓰는 공유 재질(HouseMesh)은 건드리지 않는다.
+    ///   · 기와(거의 검정)는 밝혀 지붕 비탈의 밝은 쪽 · 그늘 쪽이 갈리게
+    ///   · 마당(밝은 돌)은 흙빛으로 낮춰 흰 판처럼 보이지 않게
+    ///   · 지붕 메시는 복제해 법선만 더 눕힌다 — 얕은 비탈도 해 쪽 · 그늘 쪽이 갈리게
+    /// 돌려준 복제 재질은 찍은 뒤 지운다.
+    /// </summary>
+    private static List<Object> HouseBakeMaterials(List<GameObject> houses)
+    {
+        var clones = new Dictionary<Material, Material>();
+        var bakeMeshes = new List<Object>();
+        foreach (GameObject g in houses)
+        {
+            if (g == null) continue;
+            foreach (Renderer r in g.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r.gameObject.layer != MapRender3D.Layer || r.HasPropertyBlock()) continue;
+                Material[] mats = r.sharedMaterials;
+                bool changed = false;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    Material m = mats[i];
+                    if (m == null || !m.HasProperty("_BaseColor")) continue;
+                    Color tint = TintFor(m.name);
+                    if (tint == Color.white) continue;
+                    if (!clones.TryGetValue(m, out Material c))
+                    {
+                        c = new Material(m) { hideFlags = HideFlags.HideAndDontSave, name = m.name + " (map bake)" };
+                        Color bc = m.GetColor("_BaseColor");
+                        c.SetColor("_BaseColor", new Color(bc.r * tint.r, bc.g * tint.g, bc.b * tint.b, bc.a));
+                        clones[m] = c;
+                    }
+                    mats[i] = c;
+                    changed = true;
+                }
+                if (changed) r.sharedMaterials = mats;
+
+                // 지붕 비탈 — 기울기가 얕아(17° 안팎) 밝은 쪽 · 그늘 쪽이 거의 같다. 복제한 메시의 법선만 더 눕혀 비탈 빛이 갈리게 (모양 · 그림자는 그대로)
+                if (r is MeshRenderer && IsRoof(r.sharedMaterials) && r.TryGetComponent(out MeshFilter mf) && mf.sharedMesh != null && mf.sharedMesh.isReadable)
+                {
+                    Mesh copy = Object.Instantiate(mf.sharedMesh);
+                    copy.hideFlags = HideFlags.HideAndDontSave;
+                    Vector3[] n = copy.normals;
+                    for (int k = 0; k < n.Length; k++)
+                        if (n[k].y > 0.5f && n[k].y < 0.995f)
+                            n[k] = new Vector3(n[k].x * RoofSlopeBoost, n[k].y, n[k].z * RoofSlopeBoost).normalized;
+                    copy.normals = n;
+                    mf.sharedMesh = copy;
+                    bakeMeshes.Add(copy);
+                }
+            }
+        }
+        Debug.Log($"[MapPhoto] 집 재질 {clones.Count}개 · 지붕 메시 {bakeMeshes.Count}개를 찍는 동안만 바꿈 (게임 재질 · 메시는 그대로)");
+        var owned = new List<Object>(clones.Values);
+        owned.AddRange(bakeMeshes);
+        return owned;
+    }
+
+    /// <summary>지붕 법선을 얼마나 더 눕히나 (수평 성분 배수).</summary>
+    private const float RoofSlopeBoost = 2.4f;
+
+    private static bool IsRoof(Material[] mats)
+    {
+        foreach (Material m in mats)
+            if (m != null && (m.name.StartsWith("House_roof_") || m.name.StartsWith("House_roof")))
+                return true;
+        return false;
+    }
+
+    private static Color TintFor(string material) => material switch
+    {
+        "House_roof_giwa" => new Color(1.75f, 1.75f, 1.8f),
+        "House_floor_yard" => new Color(0.78f, 0.72f, 0.62f),   // 밝은 돌 마당 → 흙빛
+        _ => Color.white,
+    };
 
     /// <summary>도트 꾸밈이 세우는 막는 그림(나무 · 대 · 큰 바위) 자리 — 같은 씨앗으로 다시 만들어 읽고 바로 치운다.</summary>
     private static List<(string sprite, Vector3 pos, float ppm)> DressCards(ChapterMap map)
