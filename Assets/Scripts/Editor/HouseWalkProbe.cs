@@ -436,3 +436,68 @@ public static class StreamProbe
         step++;
     }
 }
+
+/// <summary>
+/// 【개발용】 0장 섬 가장자리 여섯 곳을 찍는다 (결정 2-161) — 가운데에서 방향마다 걸어 나가 마지막으로 걸을 수 있는 자리(2m 안쪽)에 서서.
+/// 판이 넓어져도 자리를 손으로 고치지 않게 맵 표에서 찾는다. Temp/screens/island_*.png
+/// </summary>
+public static class IslandEdgeProbe
+{
+    private static readonly List<Vector3> spots = new();
+    private static int step;
+    private static double nextAt;
+
+    [MenuItem("Dokkaebi/Debug/섬 가장자리 찍기 (0장)")]
+    public static void Run()
+    {
+        if (!EditorApplication.isPlaying) return;
+        spots.Clear();
+        spots.AddRange(Find(ZoneMapTable.Of(0)));
+        Debug.Log($"[IslandEdgeProbe] {string.Join(" · ", spots)}");
+        step = 0; nextAt = EditorApplication.timeSinceStartup + 0.3;
+        EditorApplication.update -= Tick; EditorApplication.update += Tick;
+    }
+
+    /// <summary>방향 여섯 개(북 · 북동 · 동남 · 남 · 남서 · 서북)로 가운데에서 걸어 나간 끝 자리들.</summary>
+    public static List<Vector3> Find(ChapterMap map)
+    {
+        var list = new List<Vector3>();
+        foreach (float deg in new[] { 90f, 35f, -30f, -90f, -150f, 155f })
+        {
+            var dir = new Vector3(Mathf.Cos(deg * Mathf.Deg2Rad), 0f, Mathf.Sin(deg * Mathf.Deg2Rad));
+            Vector3 last = Vector3.zero;
+            for (float t = 0f; t < 260f; t += 0.5f)
+            {
+                Vector3 p = dir * t;
+                if (!map.InBounds(p, 1f)) break;
+                if (!map.IsBlocked(p, 0.6f)) last = p;
+            }
+            list.Add(last - dir * 2f);
+        }
+        return list;
+    }
+
+    private static void Tick()
+    {
+        if (EditorApplication.timeSinceStartup < nextAt || !EditorApplication.isPlaying) return;
+        int i = step / 2;
+        if (i >= spots.Count) { EditorApplication.update -= Tick; Debug.Log("[IslandEdgeProbe] 끝"); return; }
+        if (step % 2 == 0)
+        {
+            var movement = Object.FindAnyObjectByType<PlayerMovement>();
+            if (movement != null)
+            {
+                Vector3 p = spots[i]; p.y = movement.transform.position.y;
+                if (movement.TryGetComponent(out Rigidbody b)) { b.position = p; b.linearVelocity = Vector3.zero; }
+                movement.transform.position = p;
+            }
+            nextAt = EditorApplication.timeSinceStartup + 1.2;
+        }
+        else
+        {
+            ScreenCapture.CaptureScreenshot($"Temp/screens/island_{i}.png");
+            nextAt = EditorApplication.timeSinceStartup + 0.4;
+        }
+        step++;
+    }
+}

@@ -15,9 +15,24 @@ namespace Dokkaebi.Tests
         [Test]
         public void 영장은_제로존만큼_크다()
         {
-            // 결정 2-150 — 덕코프 제로존 걷는 땅 298×212m. 판은 340×230m(가장자리 숲 포함)
-            Assert.AreEqual(170f, Ch0.HalfSize.x, 0.01f);
-            Assert.AreEqual(115f, Ch0.HalfSize.y, 0.01f);
+            // 결정 2-150 — 덕코프 제로존 걷는 땅 298×212m. 구역 땅은 340×230m 그대로,
+            // 결정 2-161 — 판은 사방 30m 숲 띠를 더해 400×290m (섬 모양 가장자리)
+            Assert.AreEqual(200f, Ch0.HalfSize.x, 0.01f);
+            Assert.AreEqual(145f, Ch0.HalfSize.y, 0.01f);
+            Rect all = Rect.MinMaxRect(float.MaxValue, float.MaxValue, float.MinValue, float.MinValue);
+            foreach (ZoneArea a in Ch0.Areas)
+                all = Rect.MinMaxRect(Mathf.Min(all.xMin, a.Bounds.xMin), Mathf.Min(all.yMin, a.Bounds.yMin), Mathf.Max(all.xMax, a.Bounds.xMax), Mathf.Max(all.yMax, a.Bounds.yMax));
+            Assert.AreEqual(340f, all.width, 0.01f, "구역 땅 폭은 그대로");
+            Assert.AreEqual(230f, all.height, 0.01f, "구역 땅 높이는 그대로");
+
+            // 넓힌 띠(구역 밖)는 다 막혀 있다 — 2m 마다 찍어 본다
+            for (float x = -Ch0.HalfSize.x + 1f; x < Ch0.HalfSize.x; x += 2f)
+            for (float z = -Ch0.HalfSize.y + 1f; z < Ch0.HalfSize.y; z += 2f)
+            {
+                var p = new Vector3(x, 0f, z);
+                if (Mathf.Abs(x) <= 170f && Mathf.Abs(z) <= 115f) continue;
+                Assert.IsTrue(Ch0.IsBlocked(p), $"넓힌 띠 {p} 가 뚫려 있다");
+            }
         }
 
         [Test]

@@ -254,8 +254,16 @@ public static class PixelGroundBaker
         int nx = Mathf.CeilToInt(w / 4096f), nz = Mathf.CeilToInt(h / 4096f);
         int cw = Mathf.CeilToInt(w / (float)nx), ch = Mathf.CeilToInt(h / (float)nz);
         var chunks = new List<(string path, RectInt rect)>();
+        // 【같은 자리는 덮어쓴다】 (결정 2-161) — 예전엔 조각 그림 · 재질을 지우고 같은 이름으로 새로 만들었다. 지운 그림의 GUID 를 Unity 가
+        // 나중에 되살려(.meta 가 그대로) 새 재질이 가리킨 GUID 가 사라지고, 재질 6개 중 5개의 _BaseMap 이 비었다(세 번 중 두 번).
+        // 이제 그림 파일은 그 자리에 덮어써 .meta(GUID)를 지키고, 조각 수가 줄어 남는 것만 지운다.
+        var keepPng = new HashSet<string>();
+        for (int j = 0; j < nz; j++)
+        for (int i = 0; i < nx; i++)
+            keepPng.Add($"{folder}/Chapter{map.Chapter}_PixelGround_{i}_{j}.png".Replace('\\', '/'));
         foreach (string old in Directory.GetFiles(folder, $"Chapter{map.Chapter}_PixelGround*.png"))
-            AssetDatabase.DeleteAsset(old);
+            if (!keepPng.Contains(old.Replace('\\', '/')))
+                AssetDatabase.DeleteAsset(old);
         for (int j = 0; j < nz; j++)
         for (int i = 0; i < nx; i++)
         {
@@ -269,7 +277,7 @@ public static class PixelGroundBaker
             tex.Apply(false);
             File.WriteAllBytes(texPath, tex.EncodeToPNG());
             Object.DestroyImmediate(tex);
-            AssetDatabase.ImportAsset(texPath);
+            AssetDatabase.ImportAsset(texPath, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
             if (AssetImporter.GetAtPath(texPath) is TextureImporter ti)
             {
                 ti.filterMode = FilterMode.Point;
@@ -316,12 +324,21 @@ public static class PixelGroundBaker
         for (int k = root.childCount - 1; k >= 0; k--)
             if (root.GetChild(k).name.StartsWith("PixelGround"))
                 Object.DestroyImmediate(root.GetChild(k).gameObject);
+        // 재질도 덮어쓴다 (결정 2-161) — 조각 수가 줄어 남는 것만 지운다
+        var keepMat = new HashSet<string>();
+        foreach (var (path, _) in chunks) keepMat.Add(Path.ChangeExtension(path, ".mat").Replace('\\', '/'));
         foreach (string old in Directory.GetFiles(folder, $"Chapter{map.Chapter}_PixelGround*.mat"))
-            AssetDatabase.DeleteAsset(old);
+            if (!keepMat.Contains(old.Replace('\\', '/')))
+                AssetDatabase.DeleteAsset(old);
+        var made = new List<(Material mat, string texPath)>();
         foreach (var (path, rect) in chunks)
         {
             string name = Path.GetFileNameWithoutExtension(path);
-            Material inner = Mat($"{folder}/{name}.mat", AssetDatabase.LoadAssetAtPath<Texture2D>(path), Vector2.one);
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+            var chunkTex = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if (chunkTex == null) Debug.LogError($"[PixelGround] {path} 를 읽지 못했다 — 재질 그림이 빈다");
+            Material inner = Mat($"{folder}/{name}.mat", chunkTex, Vector2.one);
+            made.Add((inner, path));
             GameObject quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
             Object.DestroyImmediate(quad.GetComponent<Collider>());
             quad.name = name.Replace($"Chapter{map.Chapter}_", "");
@@ -337,7 +354,23 @@ public static class PixelGroundBaker
             quad.isStatic = true;
         }
         AssetDatabase.SaveAssets();
-        Debug.Log($"[PixelGround] {map.Chapter}장 바닥 {w}×{h} ({nx}×{nz} 조각)");
+        // 다 쓴 뒤 한 번 더 본다 — 재질마다 제 그림(같은 GUID)을 가리키는가
+        int bad = 0;
+        foreach (var (mat, texPath) in made)
+        {
+            Texture t = mat.GetTexture("_BaseMap");
+            string want = AssetDatabase.AssetPathToGUID(texPath);
+            if (t == null || AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(t)) != want)
+            {
+                bad++;
+                Debug.LogError($"[PixelGround] {AssetDatabase.GetAssetPath(mat)} 의 그림이 {texPath} 가 아니다 — 다시 건다");
+                var again = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
+                mat.SetTexture("_BaseMap", again); mat.mainTexture = again;
+                EditorUtility.SetDirty(mat);
+            }
+        }
+        if (bad > 0) AssetDatabase.SaveAssets();
+        Debug.Log($"[PixelGround] {map.Chapter}장 바닥 {w}×{h} ({nx}×{nz} 조각) · 재질 그림 점검 {made.Count - bad}/{made.Count}");
     }
 
     private static Material Mat(string path, Texture2D tex, Vector2 tiling)

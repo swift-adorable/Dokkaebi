@@ -104,11 +104,14 @@ public sealed class MapRender3D : System.IDisposable
     {
         dw = Mathf.CeilToInt(map.HalfSize.x * 2f); dh = Mathf.CeilToInt(map.HalfSize.y * 2f);
         var blocked = new bool[dw * dh];
+        Rect zoneBox = map.Areas[0].Bounds;
+        foreach (ZoneArea za in map.Areas)
+            zoneBox = Rect.MinMaxRect(Mathf.Min(zoneBox.xMin, za.Bounds.xMin), Mathf.Min(zoneBox.yMin, za.Bounds.yMin), Mathf.Max(zoneBox.xMax, za.Bounds.xMax), Mathf.Max(zoneBox.yMax, za.Bounds.yMax));
         for (int y = 0; y < dh; y++)
             for (int x = 0; x < dw; x++)
             {
                 var p = new Vector2(x + 0.5f - map.HalfSize.x, y + 0.5f - map.HalfSize.y);
-                blocked[y * dw + x] = F.Block[F.Index(p)] > -0.5f;
+                blocked[y * dw + x] = map.IsBlocked(new Vector3(p.x, 0f, p.y)) || !zoneBox.Contains(p);   // 구역 네모 밖(넓힌 숲 띠)은 냇물이 흘러도 바깥   // 결정 2-161 — 노이즈 섞인 그림 마당(F.Block)은 작은 덩어리 이음매에 가짜 빈틈이 생겨 어둠이 얼룩졌다. 맵 표 그대로 본다
             }
         // 판 끝에서 막힌 칸만 따라 번진다 = 바깥
         var outside = new bool[dw * dh];
@@ -154,9 +157,7 @@ public sealed class MapRender3D : System.IDisposable
             {
                 int i = y * dw + x;
                 float n = (Mathf.PerlinNoise(x * 0.03f + 13f, y * 0.03f + 77f) - 0.5f) * 6f;
-                float edge0 = Mathf.Min(Mathf.Min(x, dw - 1 - x), Mathf.Min(y, dh - 1 - y));
-                // 숲 깊이 어둠은 판 끝 가까이에서만 — 안쪽에 구멍이 뚫린 듯 보이지 않게
-                float a = Ss(2f, 13f, d[i] + n) * (1f - Ss(40f, 70f, edge0));   // 결정 2-160 — 섬 가장자리 숲이 깊어져 판 끝 70m 안까지 따라 잠긴다
+                float a = Ss(2f, 21f, d[i] + n);   // 결정 2-161 — 판 끝에 닿은 숲은 걷는 땅에서 멀수록 끊김 없이 검게 (판 끝 거리로 자르던 것이 검은 얼룩을 남겼다)
                 // 판 네모 끝(길목이 판 밖으로 나가는 곳)도 살짝 어둡게
                 float edge = Mathf.Min(Mathf.Min(x, dw - 1 - x), Mathf.Min(y, dh - 1 - y));
                 // 판 네모 끝 — 큰 노이즈로 흔들어 네모가 아니게 (걷는 땅이 판 끝까지 닿은 곳도 어둠에 잠기며 섬처럼)
