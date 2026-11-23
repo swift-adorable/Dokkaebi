@@ -22,6 +22,12 @@ public static class MapPhotoBaker
 
     /// <summary>씬 자체를 찍는가 — 아트가 들어오면 켠다. 꺼져 있으면 표로 세운 모형을 찍는다.</summary>
     public static bool UseSceneArt = true;   // 결정 2-127 — 장 꾸미기(2.5D)가 들어가 씬을 찍는다
+
+    /// <summary>
+    /// 【그린 지도】 (2026-11-23 · MapPainter) — 켜면 땅 · 길 · 숲 · 물은 맵 표로 덕코프 지도처럼 그리고, 집터 · 건물만 씬 사진에서 오려 붙인다.
+    /// 끄면 예전처럼 씬 사진을 흐리고 밝혀(Clean) 쓴다 — 나란히 비교할 때.
+    /// </summary>
+    public static bool PaintedMap = true;
     private const int MaxSize = 2048;
     private const string Folder = "Assets/Resources/" + MapRuntime.PhotoFolder;
 
@@ -164,7 +170,10 @@ public static class MapPhotoBaker
         var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
         tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
         Levels(tex);
-        Clean(tex, map);
+        if (PaintedMap)
+            MapPainter.Paint(tex, map, DressCards(map));
+        else
+            Clean(tex, map);
         tex.Apply(false);
         RenderTexture.active = previous;
 
@@ -196,6 +205,24 @@ public static class MapPhotoBaker
 
         Debug.Log($"[MapPhoto] {map.SceneName} → {path} ({w} × {h}, 1m {ppm}화소)");
         return path;
+    }
+
+    /// <summary>도트 꾸밈이 세우는 막는 그림(나무 · 대 · 큰 바위) 자리 — 같은 씨앗으로 다시 만들어 읽고 바로 치운다.</summary>
+    private static List<(string sprite, Vector3 pos, float ppm)> DressCards(ChapterMap map)
+    {
+        if (!PixelDress.Has(map.Chapter)) return null;
+        var temp = new GameObject("MapPhotoDress (bake)") { hideFlags = HideFlags.HideAndDontSave };
+        try
+        {
+            PixelDress.Build(map.Chapter, temp.transform);
+            return new List<(string, Vector3, float)>(PixelDress.LastCards);
+        }
+        finally
+        {
+            foreach (MeshFilter f in temp.GetComponentsInChildren<MeshFilter>(true))
+                if (f.sharedMesh != null) Object.DestroyImmediate(f.sharedMesh);
+            Object.DestroyImmediate(temp);
+        }
     }
 
     /// <summary>
