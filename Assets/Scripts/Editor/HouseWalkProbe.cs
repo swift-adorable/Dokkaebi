@@ -396,3 +396,43 @@ public static class ShaderSwapProbe
         }
     }
 }
+
+/// <summary>【개발용】 0장 냇물을 따라 세 자리에서 찍는다 — 굽이 · 큰길 건너는 곳 (결정 2-159). Temp/screens/stream_*.png</summary>
+public static class StreamProbe
+{
+    private static readonly Vector3[] spots = { new(-44f, 0f, -24f), new(-40f, 0f, -4f), new(-34f, 0f, 22f) };
+    private static int step;
+    private static double nextAt;
+
+    [MenuItem("Dokkaebi/Debug/냇물 따라 찍기 (0장)")]
+    public static void Run()
+    {
+        if (!EditorApplication.isPlaying) return;
+        step = 0; nextAt = EditorApplication.timeSinceStartup + 0.3;
+        EditorApplication.update -= Tick; EditorApplication.update += Tick;
+    }
+
+    private static void Tick()
+    {
+        if (EditorApplication.timeSinceStartup < nextAt || !EditorApplication.isPlaying) return;
+        int i = step / 2;
+        if (i >= spots.Length) { EditorApplication.update -= Tick; Debug.Log("[StreamProbe] 끝"); return; }
+        if (step % 2 == 0)
+        {
+            var movement = Object.FindAnyObjectByType<PlayerMovement>();
+            if (movement != null)
+            {
+                Vector3 p = spots[i]; p.y = movement.transform.position.y;
+                if (movement.TryGetComponent(out Rigidbody b)) { b.position = p; b.linearVelocity = Vector3.zero; }
+                movement.transform.position = p;
+            }
+            nextAt = EditorApplication.timeSinceStartup + 1.2;
+        }
+        else
+        {
+            ScreenCapture.CaptureScreenshot($"Temp/screens/stream_{i}.png");
+            nextAt = EditorApplication.timeSinceStartup + 0.4;
+        }
+        step++;
+    }
+}

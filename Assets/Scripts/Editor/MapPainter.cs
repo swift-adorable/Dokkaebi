@@ -158,6 +158,21 @@ public static class MapPainter
                 }
         }
 
+        // 굽이치는 냇물 (결정 2-159) — 물가를 살짝 흔들어
+        foreach (MapStream st in map.Streams)
+        {
+            Rect r = st.Bounds;
+            for (int y = Mathf.Max(0, Py(r.yMin - 2f)); y <= Mathf.Min(h - 1, Py(r.yMax + 2f)); y++)
+                for (int x = Mathf.Max(0, Px(r.xMin - 2f)); x <= Mathf.Min(w - 1, Px(r.xMax + 2f)); x++)
+                {
+                    Vector2 q = World(x, y);
+                    float n = (Mathf.PerlinNoise(q.x * 0.07f + 11f, q.y * 0.07f + 37f) * 0.6f + Mathf.PerlinNoise(q.x * 0.19f + 5f, q.y * 0.19f + 71f) * 0.4f - 0.5f) * 2.4f;
+                    float e = st.SignedDistance(q) + 0.4f * n;
+                    int idx = y * w + x;
+                    if (e < water[idx]) water[idx] = e;
+                }
+        }
+
         // ── 나무 갓 목록 ──────────────────────────────────────────
         var crowns = new List<Crown>();
         float R(float a, float b) => a + (b - a) * (float)rnd.NextDouble();

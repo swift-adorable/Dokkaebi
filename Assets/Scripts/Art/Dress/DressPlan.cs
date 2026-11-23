@@ -159,21 +159,8 @@ public static class DressPlan
         return stones;
     }
 
-    /// <summary>물 덩어리 가장자리까지의 거리 (안이면 0) · 안인지.</summary>
-    public static float WaterDistance(ChapterMap map, Vector2 p, out bool inside)
-    {
-        inside = false;
-        float best = float.MaxValue;
-        foreach (MapBlock b in map.Blocks)
-        {
-            if (b.Kind != MapBlockKind.Water) continue;
-            if (b.Contains(new Vector3(p.x, 0f, p.y))) inside = true;
-            float dx = Mathf.Max(0f, Mathf.Abs(p.x - b.Center.x) - b.Size.x * 0.5f);
-            float dz = Mathf.Max(0f, Mathf.Abs(p.y - b.Center.y) - b.Size.z * 0.5f);
-            best = Mathf.Min(best, Mathf.Sqrt(dx * dx + dz * dz));
-        }
-        return best;
-    }
+    /// <summary>물가까지의 거리 (안이면 0) · 안인지 — 못(물 네모)과 굽이치는 냇물(결정 2-159) 모두.</summary>
+    public static float WaterDistance(ChapterMap map, Vector2 p, out bool inside) => map.WaterDistance(p, out inside);
 
     /// <summary>이 점이 어떤 자리인가 — 소품 배치가 쓴다(바닥은 노이즈를 섞어 따로 판정).</summary>
     public static Spot Classify(ChapterMap map, Vector2 p)

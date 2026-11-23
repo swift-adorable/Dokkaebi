@@ -220,6 +220,8 @@ public static class PixelDress
             Border(c, b);
         foreach (MapBlock b in map.Blocks)
             Block(c, b);
+        foreach (MapStream st in map.Streams)
+            StreamBanks(c, st);
         Landmarks(c);
         OuterForest(c);
         // 【배치 틀 v2】 (결정 2-148 · 사용자 「소품들 너무 난잡하게 마구잡이로 막 배치하지말고」)
@@ -677,6 +679,32 @@ public static class PixelDress
     }
 
     /// <summary>덩어리 둘레(out m 바깥)를 spacing 간격으로.</summary>
+    /// <summary>굽이치는 냇물 둑 (결정 2-159) — 물 네모의 Edge 와 같게, 둑을 따라 3m 마다 양쪽에 갈대 무리를 띄엄띄엄(길이 건너는 곳은 비운다).</summary>
+    private static void StreamBanks(Ctx c, MapStream st)
+    {
+        const float Spacing = 3f;
+        float carry = 0f;
+        for (int i = 1; i < st.Line.Length; i++)
+        {
+            Vector2 a = st.Line[i - 1], d = st.Line[i] - a;
+            float len = d.magnitude;
+            if (len < 1e-4f) continue;
+            Vector2 dir = d / len, side = new(-dir.y, dir.x);
+            float t = carry;
+            for (; t < len; t += Spacing)
+            {
+                float hw = Mathf.Lerp(st.HalfWidth[i - 1], st.HalfWidth[i], t / len) + 0.6f;
+                foreach (float sgn in new[] { -1f, 1f })
+                {
+                    Vector2 q = a + dir * t + side * (hw * sgn) + new Vector2(c.Range(-0.4f, 0.4f), c.Range(-0.4f, 0.4f));
+                    if (PathDistance(c.Map.Chapter, q) < 3.5f) continue;
+                    if (c.R < 0.3f) Group(c, new Vector3(q.x, 0f, q.y), 0.8f, c.Rnd.Next(2, 4), Bank);
+                }
+            }
+            carry = t - len;
+        }
+    }
+
     private static void Edge(Ctx c, MapBlock b, float spacing, float outward, System.Action<Vector3> place)
     {
         float hx = b.Size.x * 0.5f + outward, hz = b.Size.z * 0.5f + outward;

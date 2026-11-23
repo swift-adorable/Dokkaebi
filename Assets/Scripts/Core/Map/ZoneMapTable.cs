@@ -138,10 +138,13 @@ public sealed class ChapterMap
     public readonly ZoneArea[] Areas;
     public readonly MapAnchor[] Anchors;
     public readonly MapGate[] Gates;
+    /// <summary>굽이치는 냇물 (결정 2-159) — 막지 않는다. 물 네모(MapBlock.Water)와 함께 WaterDistance 가 읽는다.</summary>
+    public readonly MapStream[] Streams;
 
     public ChapterMap(int chapter, string sceneName, Vector2 halfSize,
-        MapBlock[] blocks, ZoneArea[] areas, MapAnchor[] anchors, MapGate[] gates)
+        MapBlock[] blocks, ZoneArea[] areas, MapAnchor[] anchors, MapGate[] gates, MapStream[] streams = null)
     {
+        Streams = streams ?? System.Array.Empty<MapStream>();
         Chapter = chapter;
         SceneName = sceneName;
         HalfSize = halfSize;
@@ -149,6 +152,31 @@ public sealed class ChapterMap
         Areas = areas;
         Anchors = anchors;
         Gates = gates;
+    }
+
+    /// <summary>
+    /// 물가까지의 거리 (물 안이면 0) · 물 안인지 — 물 네모(못)와 굽이치는 냇물을 함께 본다.
+    /// 멀리(12m 넘게) 떨어진 곳은 대강의 거리(늘 12 이상)라 가까운 판정에만 쓴다.
+    /// </summary>
+    public float WaterDistance(Vector2 p, out bool inside)
+    {
+        inside = false;
+        float best = float.MaxValue;
+        foreach (MapBlock b in Blocks)
+        {
+            if (b.Kind != MapBlockKind.Water) continue;
+            if (b.Contains(new Vector3(p.x, 0f, p.y))) inside = true;
+            float dx = Mathf.Max(0f, Mathf.Abs(p.x - b.Center.x) - b.Size.x * 0.5f);
+            float dz = Mathf.Max(0f, Mathf.Abs(p.y - b.Center.y) - b.Size.z * 0.5f);
+            best = Mathf.Min(best, Mathf.Sqrt(dx * dx + dz * dz));
+        }
+        foreach (MapStream s in Streams)
+        {
+            float d = s.SignedDistance(p);
+            if (d <= 0f) inside = true;
+            best = Mathf.Min(best, Mathf.Max(0f, d));
+        }
+        return best;
     }
 
     public bool InBounds(Vector3 p, float margin = 0f)
@@ -296,7 +324,7 @@ public static class ZoneMapTable
             B(MapBlockKind.Bamboo, -80f, 62f, 22f, 6f, 30f),
             B(MapBlockKind.Bamboo, -30f, -60f, 22f, 6f, 26f),         // 강 건너 대숲
             B(MapBlockKind.Rock, -72f, 16f, 20f, 3f, 22f),            // 언덕 (제로존 「낮은 산」 자리)
-            B(MapBlockKind.Water, -40f, 0f, 9f, 0.08f, 230f),         // 무릎까지 오는 냇물(막히지 않는다)
+            // 무릎까지 오는 냇물은 굽이치는 선으로 — 아래 Streams (결정 2-159 · 예전: 물 네모 x -40 · 9 × 230m)
             B(MapBlockKind.Water, 8f, 62f, 14f, 0.08f, 10f),          // 방앗간 못 (제로존 도로 야영지 곁 못)
             B(MapBlockKind.Building, -14f, 56f, 8f, 5f, 8f),          // 불 꺼진 방앗간
             B(MapBlockKind.Forest, -92f, -36f, 24f, 8f, 20f),         // 길 사이 숲
@@ -353,6 +381,19 @@ public static class ZoneMapTable
             // 고목 양옆 두 갈래 — 0-2가 열리기 전에는 금줄이 막는다.
             new MapGate("0-2", 40f, -22f, 4f, 20f),
             new MapGate("0-2", 40f, 22f, 4f, 20f),
+        },
+        new[]
+        {
+            // 【무릎 냇물】 (결정 2-159) — 남북으로 흐르며 ±8m 안팎으로 굽이친다. 예전 곧은 냇물(x -40)의 자리 · 길이 건너는 곳은 그대로:
+            //   z -82 냇가 쉼터 남쪽 길 · z -4 큰길 · z 57 언덕 북쪽 길이 모두 건넌다. z -65 는 냇가 쉼터 집터(서쪽 x -47.5)와 대숲 사이라 -40 근처,
+            //   z -40 은 비밀 통로 나오는 자리(-40, -40)가 물 안, z 69 ~ 99 는 방앗간 마을 집터(동쪽 x -33) 서쪽. 반폭 3.8 ~ 5.4m.
+            new MapStream(
+                new Vector2[]
+                {
+                    new(-37f, -118f), new(-33f, -100f), new(-36f, -84f), new(-40.5f, -66f), new(-40f, -40f), new(-47f, -22f),
+                    new(-41f, -4f), new(-33f, 14f), new(-30f, 34f), new(-37f, 56f), new(-42f, 75f), new(-41f, 96f), new(-38f, 118f),
+                },
+                new[] { 4.6f, 5.2f, 4.4f, 4.0f, 4.6f, 5.4f, 4.4f, 4.0f, 5.0f, 4.4f, 3.8f, 4.2f, 4.6f }),
         });
 
     // ── 1장 — 비 오는 폐장터 (젖은 장터길 · 북 · 현무) ─────────────────────
@@ -888,7 +929,7 @@ public static class ZoneMapTable
             MapBlock g = m.Gates[i].Block;
             gates[i] = new MapGate(m.Gates[i].ZoneId, g.Center.x * k, g.Center.y * k, Len(g.Size.x, k), Len(g.Size.z, k));
         }
-        return new ChapterMap(m.Chapter, m.SceneName, m.HalfSize * k, blocks, areas, anchors, gates);
+        return new ChapterMap(m.Chapter, m.SceneName, m.HalfSize * k, blocks, areas, anchors, gates, m.Streams);
     }
 
     private static readonly ChapterMap[] maps = { chapter0, chapter1, chapter2, chapter3, chapter4, chapter5, chapter6 };

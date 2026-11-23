@@ -416,6 +416,12 @@ public static class LockSiteTable
             if (block.Kind != MapBlockKind.Flowerbed && Overlaps(withDoor, block, BlockGap))
                 return false;
 
+        // 굽이치는 냇물 (결정 2-159) — 물 네모처럼 BlockGap 을 두고 피한다
+        foreach (MapStream st in map.Streams)
+            for (int i = 0; i < st.Line.Length; i++)
+                if (Distance(withDoor, st.Line[i]) < st.HalfWidth[i] + BlockGap)
+                    return false;
+
         foreach (MapGate gate in map.Gates)
             if (Overlaps(withDoor, gate.Block, BlockGap + 2f))
                 return false;

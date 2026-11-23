@@ -63,6 +63,7 @@ public static class MapRaster
 
         // 덩어리 — 낮은 것(꽃밭 · 냇물)을 먼저, 키 큰 것을 나중에.
         foreach (bool solidPass in new[] { false, true })
+        {
             foreach (MapBlock b in map.Blocks)
             {
                 if (b.Solid != solidPass)
@@ -70,6 +71,10 @@ public static class MapRaster
 
                 Fill(map, pixels, w, h, b.Center, b.Size.x, b.Size.z, colorOf(b.Kind), isOpen, ppm);
             }
+            if (!solidPass)   // 굽이치는 냇물 (결정 2-159) — 낮은 것과 함께
+                foreach (MapStream s in map.Streams)
+                    FillStream(map, pixels, w, h, s, colorOf(MapBlockKind.Water), isOpen, ppm);
+        }
 
         // 아직 닫힌 금줄 — 밝은 줄.
         foreach (MapGate g in map.Gates)
@@ -130,6 +135,21 @@ public static class MapRaster
         for (int x = x0; x <= x1; x++)
         {
             string zone = isOpen != null ? map.ZoneAt(WorldOf(map, x, y, Mathf.RoundToInt(ppm))) : null;
+            pixels[y * w + x] = zone == null ? color : Shade(color, zone, isOpen);
+        }
+    }
+
+    private static void FillStream(ChapterMap map, Color32[] pixels, int w, int h, MapStream s, Color32 color, Func<string, bool> isOpen, float ppm)
+    {
+        Rect r = s.Bounds;
+        int x0 = Mathf.Max(0, Mathf.FloorToInt((r.xMin + map.HalfSize.x) * ppm)), x1 = Mathf.Min(w - 1, Mathf.CeilToInt((r.xMax + map.HalfSize.x) * ppm));
+        int y0 = Mathf.Max(0, Mathf.FloorToInt((r.yMin + map.HalfSize.y) * ppm)), y1 = Mathf.Min(h - 1, Mathf.CeilToInt((r.yMax + map.HalfSize.y) * ppm));
+        for (int y = y0; y <= y1; y++)
+        for (int x = x0; x <= x1; x++)
+        {
+            Vector3 p = WorldOf(map, x, y, Mathf.RoundToInt(ppm));
+            if (s.SignedDistance(new Vector2(p.x, p.z)) > 0f) continue;
+            string zone = isOpen != null ? map.ZoneAt(p) : null;
             pixels[y * w + x] = zone == null ? color : Shade(color, zone, isOpen);
         }
     }
