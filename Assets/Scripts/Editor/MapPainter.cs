@@ -20,7 +20,7 @@ public static class MapPainter
     private static readonly Color ForestFloor = Hex(0x36421A);
     private static readonly Color WaterFill = Hex(0x3E4F7D), WaterEdge = Hex(0x6A80B0);
 
-    private enum Kind { Forest, Bamboo, Rock, Hedge }
+    public enum Kind { Forest, Bamboo, Rock, Hedge }
 
     // 나무 갓 색 (테 · 가운데 · 밝은 곳)
     private static readonly (Color rim, Color mid, Color hi)[] Canopy =
@@ -31,13 +31,37 @@ public static class MapPainter
         (Hex(0x3E4C24), Hex(0x748C46), Hex(0xA8BC78)),   // 울타리 덤불
     };
 
-    private struct Crown { public Vector2 C; public float R; public Kind K; public float Tint; }
+    public struct Crown { public Vector2 C; public float R; public Kind K; public float Tint; }
 
-    public static void Paint(Texture2D tex, ChapterMap map, List<(string sprite, Vector3 pos, float ppm)> cards)
+    /// <summary>
+    /// 맵 표에서 뽑은 거리 마당 — 길 · 공터(PathE, 안이 음수) · 막힌 곳(Block, 안이 양수 · Kind) · 물(Water, 안이 음수) ·
+    /// 집터 네모(Patches) · 나무 갓 자리(Crowns). 그린 지도(Paint)와 찍는 지도(MapRender3D)가 같이 쓴다.
+    /// </summary>
+    public sealed class Fields
     {
-        int w = tex.width, h = tex.height;
+        public int W, H;
+        public float Ppm;
+        public ChapterMap Map;
+        public float[] PathE, Block, Water;
+        public byte[] Kind;
+        public List<(Rect r, float grow)> Patches;
+        public List<Crown> Crowns;
+        public Vector2 World(int x, int y) => new((x + 0.5f) / Ppm - Map.HalfSize.x, (y + 0.5f) / Ppm - Map.HalfSize.y);
+        public int Px(float wx) => Mathf.FloorToInt((wx + Map.HalfSize.x) * Ppm);
+        public int Py(float wz) => Mathf.FloorToInt((wz + Map.HalfSize.y) * Ppm);
+        /// <summary>월드 점의 화소 번호 (판 밖이면 가장자리로 붙인다).</summary>
+        public int Index(Vector2 p) => Mathf.Clamp(Py(p.y), 0, H - 1) * W + Mathf.Clamp(Px(p.x), 0, W - 1);
+        public bool InPatch(Vector2 p, float m)
+        {
+            foreach (var (r, grow) in Patches)
+                if (p.x > r.xMin - grow - m && p.x < r.xMax + grow + m && p.y > r.yMin - grow - m && p.y < r.yMax + grow + m) return true;
+            return false;
+        }
+    }
+
+    public static Fields Measure(ChapterMap map, int w, int h, List<(string sprite, Vector3 pos, float ppm)> cards)
+    {
         float ppm = w / (map.HalfSize.x * 2f);
-        Color32[] photo = tex.GetPixels32();
         var rnd = new System.Random(4200 + map.Chapter);
 
         Vector2 World(int x, int y) => new((x + 0.5f) / ppm - map.HalfSize.x, (y + 0.5f) / ppm - map.HalfSize.y);
@@ -184,6 +208,23 @@ public static class MapPainter
             }
         }
         crowns.Sort((a, b) => b.C.y.CompareTo(a.C.y));   // 북쪽부터 — 남쪽 갓이 위에 겹친다
+
+        return new Fields { W = w, H = h, Ppm = ppm, Map = map, PathE = pathE, Block = block, Water = water, Kind = kind, Patches = patches, Crowns = crowns };
+    }
+
+    public static void Paint(Texture2D tex, ChapterMap map, List<(string sprite, Vector3 pos, float ppm)> cards)
+    {
+        int w = tex.width, h = tex.height;
+        Fields fd = Measure(map, w, h, cards);
+        float ppm = fd.Ppm;
+        Color32[] photo = tex.GetPixels32();
+        Vector2 World(int x, int y) => fd.World(x, y);
+        int Px(float wx) => fd.Px(wx);
+        int Py(float wz) => fd.Py(wz);
+        float[] pathE = fd.PathE, block = fd.Block, water = fd.Water;
+        byte[] kind = fd.Kind;
+        var patches = fd.Patches;
+        var crowns = fd.Crowns;
 
         // ── 칠하기 ─────────────────────────────────────────────────
         var col = new Color[w * h];

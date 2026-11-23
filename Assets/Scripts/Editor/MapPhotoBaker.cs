@@ -3,6 +3,7 @@ using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 
 /// <summary>
@@ -28,11 +29,23 @@ public static class MapPhotoBaker
     /// 끄면 예전처럼 씬 사진을 흐리고 밝혀(Clean) 쓴다 — 나란히 비교할 때.
     /// </summary>
     public static bool PaintedMap = true;
+
+    /// <summary>
+    /// 【찍는 지도】 (결정 2-157 ⑦ · MapRender3D) — 켜면 맵 표로 잠깐 3D 모형(땅 그림 · 입체 나무 · 바위 · 꾸밈)을 세우고
+    /// 씬의 3D 집과 함께 북서 해 · 그림자로 2배 크기로 찍어 줄인다. 끄면 위의 PaintedMap(평면에 칠한 지도) · 씬 사진으로 돌아간다.
+    /// </summary>
+    public static bool Rendered3D = true;
     private const int MaxSize = 2048;
     private const string Folder = "Assets/Resources/" + MapRuntime.PhotoFolder;
 
     [MenuItem("Dokkaebi/Map/지도 사진 굽기 (전부)")]
-    public static void BakeAll()
+    public static void BakeAll() => BakeSome(-1);
+
+    /// <summary>0장만 — 찍는 지도를 고치며 여러 번 볼 때 (1 ~ 6장 그림을 건드리지 않는다).</summary>
+    [MenuItem("Dokkaebi/Debug/지도 사진 굽기 (0장만)")]
+    public static void BakeChapter0() => BakeSome(0);
+
+    private static void BakeSome(int only)
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode)
         {
@@ -50,6 +63,7 @@ public static class MapPhotoBaker
 
         foreach (ChapterMap map in ZoneMapTable.All)
         {
+            if (only >= 0 && map.Chapter != only) continue;
             string scenePath = $"Assets/Scenes/{map.SceneName}.unity";
             if (!File.Exists(scenePath))
             {
@@ -97,6 +111,23 @@ public static class MapPhotoBaker
         }
         finally { LockedSite.PreviewOnly = false; }
         Debug.Log($"[MapPhoto] {map.SceneName} 집 {houses.Count}채 세워 찍음");
+
+        if (Rendered3D)
+        {
+            Texture2D shot = null;
+            try { shot = Render3D(map, w, h, houses); }
+            finally
+            {
+                foreach (GameObject g in houses)
+                    if (g != null)
+                        Object.DestroyImmediate(g);
+            }
+            string outPath = $"{Folder}/{MapRuntime.PhotoName(map.Chapter)}.png";
+            File.WriteAllBytes(outPath, shot.EncodeToPNG());
+            Object.DestroyImmediate(shot);
+            Debug.Log($"[MapPhoto] {map.SceneName} → {outPath} ({w} × {h}, 1m {ppm}화소 · 찍는 지도)");
+            return outPath;
+        }
 
         // 금줄은 끄고 찍는다.
         var hidden = new List<GameObject>();
@@ -205,6 +236,140 @@ public static class MapPhotoBaker
 
         Debug.Log($"[MapPhoto] {map.SceneName} → {path} ({w} × {h}, 1m {ppm}화소)");
         return path;
+    }
+
+    /// <summary>
+    /// 【찍는 지도】 MapRender3D 모형 + 씬의 3D 집을 위에서 찍는다. 해 · 주변광 · 그림자 설정은 찍는 동안만 바꾸고 되돌린다.
+    /// </summary>
+    private static Texture2D Render3D(ChapterMap map, int w, int h, List<GameObject> houses)
+    {
+        const int Ss = 2;
+        using var model = new MapRender3D(map, DressCards(map));
+
+        // 집 — 도트 인형 · UI 층은 빼고 모형 층으로 옮긴다 (곧 지운다)
+        int ui = LayerMask.NameToLayer("UI"), pixel = LayerMask.NameToLayer("PixelChar");
+        foreach (GameObject g in houses)
+            if (g != null)
+                foreach (Transform t in g.GetComponentsInChildren<Transform>(true))
+                    if (t.gameObject.layer != ui && t.gameObject.layer != pixel)
+                        t.gameObject.layer = MapRender3D.Layer;
+
+        var lights = new List<Light>();
+        foreach (Light l in Object.FindObjectsByType<Light>(FindObjectsInactive.Exclude))
+            if (l.enabled) { lights.Add(l); l.enabled = false; }
+
+        var sunObject = new GameObject("MapPhotoSun (bake)") { hideFlags = HideFlags.HideAndDontSave };
+        var sun = sunObject.AddComponent<Light>();
+        sun.type = LightType.Directional;
+        sun.color = new Color(1f, 0.95f, 0.84f);
+        sun.intensity = 1.85f;
+        sun.shadows = LightShadows.Soft;
+        sun.shadowStrength = 0.78f;
+        sun.shadowBias = 0.05f;
+        sun.shadowNormalBias = 0.4f;
+        sunObject.transform.rotation = Quaternion.Euler(52f, 135f, 0f);   // 북서에서 비춰 그림자는 남동으로
+
+        // 주변광 — 위(하늘)는 밝고 푸르게, 아래는 어둡게 (갓 밑이 저절로 그늘진다)
+        AmbientMode ambMode = RenderSettings.ambientMode;
+        SphericalHarmonicsL2 ambProbe = RenderSettings.ambientProbe;
+        float ambIntensity = RenderSettings.ambientIntensity;
+        bool fog = RenderSettings.fog;
+        RenderSettings.ambientMode = AmbientMode.Custom;
+        var sh = new SphericalHarmonicsL2();
+        sh.AddAmbientLight(new Color(0.22f, 0.23f, 0.22f));
+        sh.AddDirectionalLight(Vector3.up, new Color(0.38f, 0.42f, 0.50f), 1f);
+        RenderSettings.ambientProbe = sh;
+        RenderSettings.fog = false;
+
+        // 그림자 — 장 전체를 한 칸(cascade)에 · 4096 · 부드럽게 (반사로 — Editor 어셈블리는 URP 를 모른다)
+        object pipeline = GraphicsSettings.currentRenderPipeline;
+        var saved = new List<(System.Reflection.PropertyInfo p, object v)>();
+        void Set(string name, object value)
+        {
+            System.Reflection.PropertyInfo prop = pipeline?.GetType().GetProperty(name);
+            if (prop == null || prop.GetSetMethod(true) == null) { Debug.LogWarning($"[MapPhoto] 렌더 설정 {name} 없음"); return; }
+            saved.Add((prop, prop.GetValue(pipeline)));
+            prop.GetSetMethod(true).Invoke(pipeline, new[] { value });
+        }
+        Set("shadowDistance", 90f);
+        Set("shadowCascadeCount", 1);
+        Set("mainLightShadowmapResolution", 4096);
+        Set("supportsSoftShadows", true);
+
+        var go = new GameObject("MapPhotoCamera (bake)") { hideFlags = HideFlags.HideAndDontSave };
+        var cam = go.AddComponent<Camera>();
+        cam.orthographic = true;
+        cam.nearClipPlane = 0.3f;
+        cam.farClipPlane = 60f;
+        cam.clearFlags = CameraClearFlags.SolidColor;
+        cam.backgroundColor = new Color(0.035f, 0.045f, 0.035f);
+        cam.cullingMask = 1 << MapRender3D.Layer;
+        go.transform.SetPositionAndRotation(new Vector3(0f, 30f, 0f), Quaternion.Euler(90f, 0f, 0f));
+
+        // 2 × 2 조각으로 나눠 찍는다 — 조각마다 그림자 지도를 따로 써서 그림자가 4배 촘촘하다
+        const int Tiles = 2;
+        int tw = w * Ss / Tiles, th = h * Ss / Tiles;
+        var big = new Color32[w * Ss * h * Ss];
+        int bw = w * Ss;
+        var rt = new RenderTexture(tw, th, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };   // 렌더 설정의 MSAA(4) 와 같아야 한다 — 8 이면 검게 나온다
+        var tile = new Texture2D(tw, th, TextureFormat.RGBA32, false);
+        RenderTexture previous = RenderTexture.active;
+        try
+        {
+            cam.targetTexture = rt;
+            cam.orthographicSize = map.HalfSize.y / Tiles;
+            cam.aspect = (float)tw / th;
+            for (int ty = 0; ty < Tiles; ty++)
+                for (int tx = 0; tx < Tiles; tx++)
+                {
+                    float cx = -map.HalfSize.x + map.HalfSize.x * 2f * (tx + 0.5f) / Tiles;
+                    float cz = -map.HalfSize.y + map.HalfSize.y * 2f * (ty + 0.5f) / Tiles;
+                    go.transform.position = new Vector3(cx, 30f, cz);
+                    cam.Render();
+                    RenderTexture.active = rt;
+                    tile.ReadPixels(new Rect(0, 0, tw, th), 0, 0);
+                    tile.Apply(false);
+                    Color32[] tp = tile.GetPixels32();
+                    for (int y = 0; y < th; y++)
+                        System.Array.Copy(tp, y * tw, big, (ty * th + y) * bw + tx * tw, tw);
+                }
+        }
+        finally
+        {
+            RenderTexture.active = previous;
+            cam.targetTexture = null;
+            rt.Release();
+            Object.DestroyImmediate(rt);
+            Object.DestroyImmediate(tile);
+            Object.DestroyImmediate(go);
+            Object.DestroyImmediate(sunObject);
+            for (int i = saved.Count - 1; i >= 0; i--) saved[i].p.GetSetMethod(true).Invoke(pipeline, new[] { saved[i].v });
+            RenderSettings.ambientMode = ambMode;
+            RenderSettings.ambientProbe = ambProbe;
+            RenderSettings.ambientIntensity = ambIntensity;
+            RenderSettings.fog = fog;
+            foreach (Light l in lights) if (l != null) l.enabled = true;
+        }
+
+        // 2배 → 1배 (2 × 2 평균)
+        var px = new Color32[w * h];
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                int r = 0, g = 0, b = 0;
+                for (int k = 0; k < Ss * Ss; k++)
+                {
+                    Color32 c = big[(y * Ss + k / Ss) * bw + x * Ss + k % Ss];
+                    r += c.r; g += c.g; b += c.b;
+                }
+                px[y * w + x] = new Color32((byte)(r / (Ss * Ss)), (byte)(g / (Ss * Ss)), (byte)(b / (Ss * Ss)), 255);
+            }
+        model.ApplyDarkness(px, w, h);
+
+        var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+        tex.SetPixels32(px);
+        tex.Apply(false);
+        return tex;
     }
 
     /// <summary>도트 꾸밈이 세우는 막는 그림(나무 · 대 · 큰 바위) 자리 — 같은 씨앗으로 다시 만들어 읽고 바로 치운다.</summary>
