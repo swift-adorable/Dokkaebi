@@ -164,6 +164,7 @@ public static class MapPhotoBaker
         var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
         tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
         Levels(tex);
+        Clean(tex, map);
         tex.Apply(false);
         RenderTexture.active = previous;
 
@@ -229,6 +230,71 @@ public static class MapPhotoBaker
         }
         tex.SetPixels32(px);
         Debug.Log($"[MapPhoto] 레벨 보정 {lo} ~ {hi} → 0 ~ 255 · 감마 0.8");
+    }
+
+    /// <summary>
+    /// 【덕코프 지도처럼 깔끔하게】 (2026-11-23 사용자 「참고전용_Duckov_맵 의 전체 지도들처럼 깔끔하게」)
+    ///   ① 도트 풀 · 흙의 자잘한 무늬를 5×5 상자 흐림으로 뭉개 면으로 읽히게
+    ///   ② 밝기 평균을 V 135 안팎으로 · 채도 1.15배 (덕코프 V 142 ~ 163)
+    ///   ③ 맵 가장자리 28m 를 부드럽게 어둡게 — 걸을 수 있는 땅만 밝은 섬처럼 (덕코프 지도의 검은 비네트)
+    /// </summary>
+    private static void Clean(Texture2D tex, ChapterMap map)
+    {
+        int w = tex.width, h = tex.height;
+        Color32[] px = tex.GetPixels32();
+        Color32 outside = MapRaster.OutOfZone;
+        var r = new float[w * h]; var g = new float[w * h]; var b = new float[w * h];
+        for (int i = 0; i < px.Length; i++) { r[i] = px[i].r; g[i] = px[i].g; b[i] = px[i].b; }
+        BoxBlur(r, w, h, 2); BoxBlur(g, w, h, 2); BoxBlur(b, w, h, 2);
+
+        double sumV = 0; int n = 0;
+        for (int i = 0; i < px.Length; i++)
+        {
+            if (px[i].r == outside.r && px[i].g == outside.g && px[i].b == outside.b) continue;
+            sumV += Mathf.Max(r[i], Mathf.Max(g[i], b[i])); n++;
+        }
+        float gain = n > 0 ? Mathf.Clamp(135f / (float)(sumV / n), 1f, 1.8f) : 1f;
+
+        float ppmX = w / (map.HalfSize.x * 2f), ppmZ = h / (map.HalfSize.y * 2f);
+        const float Edge = 28f;
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                int i = y * w + x;
+                if (px[i].r == outside.r && px[i].g == outside.g && px[i].b == outside.b) continue;
+                Color.RGBToHSV(new Color(r[i] / 255f, g[i] / 255f, b[i] / 255f), out float hh, out float ss, out float vv);
+                ss = Mathf.Clamp01(ss * 1.15f);
+                vv *= gain;
+                if (vv > 0.8f) vv = 0.8f + (vv - 0.8f) * 0.35f;   // 밝은 곳(지붕 · 마당)이 하얗게 날아가지 않게 어깨를 둥글게
+                vv = Mathf.Clamp01(vv);
+                float dx = Mathf.Min(x, w - 1 - x) / ppmX, dz = Mathf.Min(y, h - 1 - y) / ppmZ;
+                float edge = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(Mathf.Min(dx, dz) / Edge));
+                vv *= Mathf.Lerp(0.18f, 1f, edge);
+                Color c = Color.HSVToRGB(hh, ss, vv);
+                px[i] = new Color32((byte)(c.r * 255f), (byte)(c.g * 255f), (byte)(c.b * 255f), 255);
+            }
+        tex.SetPixels32(px);
+        Debug.Log($"[MapPhoto] 깔끔하게 — 흐림 5×5 · 밝기 ×{gain:0.00} · 채도 ×1.15 · 가장자리 {Edge}m 어둡게");
+    }
+
+    /// <summary>가로 · 세로로 나눠 하는 상자 흐림 (반지름 rad).</summary>
+    private static void BoxBlur(float[] a, int w, int h, int rad)
+    {
+        var tmp = new float[a.Length];
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                float sum = 0; int cnt = 0;
+                for (int k = -rad; k <= rad; k++) { int xx = x + k; if (xx < 0 || xx >= w) continue; sum += a[y * w + xx]; cnt++; }
+                tmp[y * w + x] = sum / cnt;
+            }
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                float sum = 0; int cnt = 0;
+                for (int k = -rad; k <= rad; k++) { int yy = y + k; if (yy < 0 || yy >= h) continue; sum += tmp[yy * w + x]; cnt++; }
+                a[y * w + x] = sum / cnt;
+            }
     }
 
     private static void Configure(string path)
