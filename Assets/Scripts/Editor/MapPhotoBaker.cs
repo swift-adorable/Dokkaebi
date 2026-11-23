@@ -438,13 +438,17 @@ public static class MapPhotoBaker
         return owned;
     }
 
+    /// <summary>HouseMesh.HipRoof 의 회 띠 재질 이름 (BoxColor · 색 0.90 / 0.88 / 0.82).</summary>
+    private const string RidgeLime = "House_#E6E0D1";
+    private static readonly Color RidgeLimeTint = new(0.60f, 0.58f, 0.55f);
+
     /// <summary>지붕 법선을 얼마나 더 눕히나 (수평 성분 배수).</summary>
     private const float RoofSlopeBoost = 2.4f;
 
     private static bool IsRoof(Material[] mats)
     {
         foreach (Material m in mats)
-            if (m != null && (m.name.StartsWith("House_roof_") || m.name.StartsWith("House_roof")))
+            if (m != null && (m.name.StartsWith("House_roof") || m.name.StartsWith(RidgeLime)))   // 회 띠도 — 추녀마루가 지붕처럼 남동 쪽이 그늘지게
                 return true;
         return false;
     }
@@ -453,6 +457,7 @@ public static class MapPhotoBaker
     {
         "House_roof_giwa" => new Color(1.75f, 1.75f, 1.8f),
         "House_floor_yard" => new Color(0.78f, 0.72f, 0.62f),   // 밝은 돌 마당 → 흙빛
+        RidgeLime => RidgeLimeTint,   // 용마루 · 추녀마루의 흰 회 띠 — 선처럼 튀지 않게 지붕 가까운 따뜻한 회색으로 (결정 2-157 ⑨)
         _ => Color.white,
     };
 
