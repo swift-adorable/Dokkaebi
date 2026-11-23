@@ -44,7 +44,7 @@ public class WorldMapUI : MonoBehaviour
 
     // 왼쪽 아래 「지도 표시」 판
     private const float LegendPad = 14f;
-    private const float LegendHeight = 140f;
+    private const float LegendHeight = 166f;   // 2026-11-23 아이콘 설명 한 줄 더 (140 → 166)
     private const float ToolSize = 84f;
     private const float ToolGap = 8f;
 
@@ -75,6 +75,7 @@ public class WorldMapUI : MonoBehaviour
     private RenderTexture blurTexture;
     private RectTransform zoneLabelLayer;
     private readonly List<Text> zoneLabels = new();
+    private readonly List<Text> placeLabels = new();
     private RectTransform legend;
     private RectTransform outlineLayer;
     private RectTransform iconLayer;
@@ -332,19 +333,30 @@ public class WorldMapUI : MonoBehaviour
         title.rectTransform.sizeDelta = new Vector2(120f, 40f);
         title.rectTransform.anchoredPosition = new Vector2(LegendPad, -4f);
 
-        Text hint = UIFactory.CreateLabel(panel.transform, "두 번 눌러 표시 · 표시를 두 번 누르면 지운다 · 끌어서 이동", 16,
+        Text hint = UIFactory.CreateLabel(panel.transform, "두 번 눌러 표시 · 다시 두 번 지움 · 끌어서 이동", 15,
             FontStyle.Normal, new Vector2(0f, 1f), new Vector2(1f, 1f), TextAnchor.MiddleLeft, InkDim);
         hint.rectTransform.pivot = new Vector2(0f, 1f);
         hint.rectTransform.offsetMin = new Vector2(LegendPad + 116f, -44f);
         hint.rectTransform.offsetMax = new Vector2(-LegendPad, -4f);
 
+        // 아이콘 설명 한 줄 (2026-11-23 · 덕코프 지도 비교 — 잠긴 곳 · 소문 · 집터 이름이 무엇인지 설명이 없었다)
+        Text key = UIFactory.CreateLabel(panel.transform, "▲ 길목 · □ 잠긴 곳 · ? 소문 · ! 퀘스트 · ● 쓰러진 자리 · 글씨 = 마을 · 집터", 15,
+            FontStyle.Normal, new Vector2(0f, 1f), new Vector2(1f, 1f), TextAnchor.MiddleLeft, InkDim);
+        key.rectTransform.pivot = new Vector2(0f, 1f);
+        key.rectTransform.offsetMin = new Vector2(LegendPad, -70f);
+        key.rectTransform.offsetMax = new Vector2(-LegendPad, -44f);
+        key.horizontalOverflow = HorizontalWrapMode.Wrap;
+        key.resizeTextForBestFit = true;   // 판 폭에 맞춰 글씨를 줄인다 — 안내 줄과 겹치지 않게
+        key.resizeTextMinSize = 10;
+        key.resizeTextMaxSize = 15;
+
         float x = LegendPad;
-        AddFilter(panel.transform, Layer.Extraction, UISprites.Glyph.Circle, "", ExtractionDirector.Name, MinimapUI.ExtractionColor, ref x);
+        AddFilter(panel.transform, Layer.Extraction, UISprites.Glyph.Triangle, "", ExtractionDirector.Name, MinimapUI.ExtractionColor, ref x);
         AddFilter(panel.transform, Layer.Marker, UISprites.Glyph.Diamond, "", "마커", MinimapUI.MarkerColor, ref x);
         AddFilter(panel.transform, Layer.Quest, UISprites.Glyph.Diamond, "!", "퀘스트", QuestColor, ref x);
         AddFilter(panel.transform, Layer.Loot, UISprites.Glyph.Square, "", "전리품", MapLootMarks.BundleColor, ref x);
         AddFilter(panel.transform, Layer.Fallen, UISprites.Glyph.Circle, "", "쓰러진 자리", MapLootMarks.FallenColor, ref x);
-        AddTool(panel.transform, UISprites.Glyph.Triangle, "", "목표로", QuestColor, GoToObjective, ref x);
+        AddTool(panel.transform, UISprites.Glyph.Hexagon, "", "목표로", QuestColor, GoToObjective, ref x);   // 길목(▲)과 겹치지 않게 육각
         AddTool(panel.transform, UISprites.Glyph.Square, "", "마커 목록", MinimapUI.MarkerColor, ToggleMarkerList, ref x);
     }
 
@@ -852,6 +864,7 @@ public class WorldMapUI : MonoBehaviour
         questPanel.gameObject.SetActive(Shown(Layer.Quest) && hasQuestRows);
 
         PlaceZoneNames(runtime, size);
+        PlaceLandmarkNames(runtime, size);
 
         if (Shown(Layer.Quest))
             foreach (ZoneArea area in questCache ??= QuestAreas(runtime))
@@ -864,8 +877,8 @@ public class WorldMapUI : MonoBehaviour
         if (Shown(Layer.Extraction) && extraction != null && extraction.Points != null)
             for (int i = 0; i < extraction.Points.Length; i++)
                 if (extraction.IsDiscovered(i))
-                    PlaceIcon(ref used, runtime, extraction.Points[i], size, UISprites.Glyph.Circle, "",
-                        ExtractionDirector.Name, MinimapUI.ExtractionColor, 38);
+                    PlaceIcon(ref used, runtime, extraction.Points[i], size, UISprites.Glyph.Triangle, "",
+                        ExtractionDirector.Name, MinimapUI.ExtractionColor, 46);   // ▲ — 쓰러진 자리(●)와 헷갈리지 않게 (2026-11-23)
 
         // 보스 소문 영역 (결정 2-142) — 점이 아니라 넓은 원. 퀘스트 층과 같이 켜고 끈다.
         if (Shown(Layer.Quest))
@@ -972,6 +985,57 @@ public class WorldMapUI : MonoBehaviour
 
         for (int i = used; i < zoneLabels.Count; i++)
             zoneLabels[i].gameObject.SetActive(false);
+    }
+
+    /// <summary>
+    /// 【지명 · 집터 이름】 (2026-11-23 · 덕코프 지도는 한 맵에 지명 6 ~ 12개) — 가 본 구역의 마을 · 야영지(Landmark)와
+    /// 열린 집터 이름을 구역 이름보다 작게. 긴 설명(「방앗간 — 방앗간지기 · …」)은 「—」 앞만.
+    /// </summary>
+    private void PlaceLandmarkNames(MapRuntime runtime, Vector2 size)
+    {
+        int used = 0;
+        void Put(Vector3 world, string text, int fontSize, Color color, float lift)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            Vector2 at = MapView.ToView(runtime.UvOf(world), center, size);
+            if (!InView(at)) return;
+            while (placeLabels.Count <= used)
+            {
+                Text t = Inked(UIFactory.CreateLabel(zoneLabelLayer, "", 20, FontStyle.Bold,
+                    new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), TextAnchor.MiddleCenter, Color.white), 2f);
+                t.rectTransform.sizeDelta = new Vector2(260f, 30f);
+                t.horizontalOverflow = HorizontalWrapMode.Overflow;
+                placeLabels.Add(t);
+            }
+            Text label = placeLabels[used++];
+            label.gameObject.SetActive(true);
+            label.fontSize = UIFactory.Scaled(fontSize);
+            label.color = color;
+            SetText(label, text);
+            label.rectTransform.anchoredPosition = at + new Vector2(0f, lift);
+        }
+
+        foreach (MapAnchor a in runtime.Map.Anchors)
+        {
+            if (a.Kind != MapAnchorKind.Landmark || !StoryManager.Progress.HasSeen(StoryTable.EnterEvent(a.ZoneId)))
+                continue;
+            string name = a.Label;
+            int dash = name != null ? name.IndexOf('—') : -1;
+            if (dash > 0) name = name.Substring(0, dash).Trim();
+            Put(a.Position, name, 22, new Color(1f, 0.93f, 0.72f), 0f);
+        }
+
+        var zones = new HashSet<string>();
+        foreach (ZoneArea area in runtime.Map.Areas) zones.Add(area.ZoneId);
+        foreach (string zoneId in zones)
+        {
+            if (!StoryManager.Progress.HasSeen(StoryTable.EnterEvent(zoneId))) continue;
+            foreach (LockSite site in LockSiteTable.OpenHouses(runtime.Map, zoneId))
+                Put(new Vector3(site.Center.x, 0f, site.Center.y), site.Name, 17, new Color(0.92f, 0.92f, 0.92f), -6f);
+        }
+
+        for (int i = used; i < placeLabels.Count; i++)
+            placeLabels[i].gameObject.SetActive(false);
     }
 
     /// <summary>구역마다 한 자리 — 구역이 땅 여럿이면 그 땅들을 감싼 사각형의 가운데.</summary>

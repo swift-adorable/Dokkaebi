@@ -115,7 +115,7 @@ public static class MapPhotoBaker
         var sun = sunObject.AddComponent<Light>();
         sun.type = LightType.Directional;
         sun.color = new Color(1f, 0.96f, 0.88f);
-        sun.intensity = 1.25f;
+        sun.intensity = 1.7f;   // 2026-11-23 덕코프 지도 대비 절반 밝기라 1.25 → 1.7 (+ 아래 레벨 보정)
         sun.shadows = LightShadows.Soft;
         sun.shadowStrength = 0.7f;
         sunObject.transform.rotation = Quaternion.Euler(50f, 140f, 0f);   // 그림자는 오른쪽 아래(남동)로
@@ -163,6 +163,7 @@ public static class MapPhotoBaker
         RenderTexture.active = rt;
         var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
         tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+        Levels(tex);
         tex.Apply(false);
         RenderTexture.active = previous;
 
@@ -194,6 +195,40 @@ public static class MapPhotoBaker
 
         Debug.Log($"[MapPhoto] {map.SceneName} → {path} ({w} × {h}, 1m {ppm}화소)");
         return path;
+    }
+
+    /// <summary>
+    /// 레벨 보정 (2026-11-23 · 덕코프 지도 평균 밝기 V 142 ~ 163, 우리 75) — 밝기 1% ~ 99% 를 0 ~ 1 로 늘리고 감마 0.8.
+    /// 길 · 풀 · 숲이 어두운 초록 하나로 뭉치지 않게. 맵 바깥 바탕색(OutOfZone)은 그대로 둔다.
+    /// </summary>
+    private static void Levels(Texture2D tex)
+    {
+        Color32[] px = tex.GetPixels32();
+        Color32 outside = MapRaster.OutOfZone;
+        var hist = new int[256];
+        int n = 0;
+        foreach (Color32 c in px)
+        {
+            if (c.r == outside.r && c.g == outside.g && c.b == outside.b) continue;
+            hist[Mathf.Max(c.r, Mathf.Max(c.g, c.b))]++; n++;
+        }
+        if (n == 0) return;
+        int lo = 0, hi = 255, acc = 0;
+        for (int i = 0; i < 256; i++) { acc += hist[i]; if (acc >= n * 0.01f) { lo = i; break; } }
+        acc = 0;
+        for (int i = 255; i >= 0; i--) { acc += hist[i]; if (acc >= n * 0.01f) { hi = i; break; } }
+        if (hi <= lo + 8) return;
+        var lut = new byte[256];
+        for (int i = 0; i < 256; i++)
+            lut[i] = (byte)Mathf.RoundToInt(255f * Mathf.Pow(Mathf.Clamp01((i - lo) / (float)(hi - lo)), 0.8f));
+        for (int k = 0; k < px.Length; k++)
+        {
+            Color32 c = px[k];
+            if (c.r == outside.r && c.g == outside.g && c.b == outside.b) continue;
+            px[k] = new Color32(lut[c.r], lut[c.g], lut[c.b], 255);
+        }
+        tex.SetPixels32(px);
+        Debug.Log($"[MapPhoto] 레벨 보정 {lo} ~ {hi} → 0 ~ 255 · 감마 0.8");
     }
 
     private static void Configure(string path)

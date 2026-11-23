@@ -237,7 +237,7 @@ public class MinimapUI : MonoBehaviour
         if (extraction != null && extraction.Points != null)
             for (int i = 0; i < extraction.Points.Length; i++)
                 if (extraction.IsDiscovered(i))
-                    Place(ref used, "●", ExtractionColor, extraction.Points[i], center, half, 22);
+                    Place(ref used, "▲", ExtractionColor, extraction.Points[i], center, half, 24);   // 길목 ▲ (2026-11-23 · 전체 지도와 같은 모양)
 
         // 쓰러진 자리는 범위 밖이면 테두리 점으로, 전리품(옛 지도)은 범위 안의 것만 (결정 2-93).
         // 보스 소문 영역 (결정 2-142) — 범위 안이면 영역 크기의 원, 밖이면 테두리에 「?」.
