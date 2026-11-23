@@ -305,6 +305,78 @@ namespace Dokkaebi.Tests
         }
 
         /// <summary>걸어 보기용 칸 — 덩어리 · 바닥 밖은 막힘, 금줄은 그 구역이 닫혀 있을 때만 막힘.</summary>
+        /// <summary>
+        /// 【섬 모양 0장】 (결정 2-160) — 가장자리 덩어리를 늘려도, 다 열었을 때 출발 자리에서 모든 열린 집의 문 앞 · 길의 모든 점 · 모든 자리에 걸어서 닿는다.
+        /// </summary>
+        [Test]
+        public void 섬_모양_0장에서_집_문앞과_길과_자리에_다_닿는다()
+        {
+            ChapterMap map = ZoneMapTable.Of(0);
+            var grid = new WalkGrid(map);
+            var open = new HashSet<string>();
+            foreach (ZoneArea a in map.Areas) open.Add(a.ZoneId);
+            bool[,] seen = grid.Flood(map.AnchorsOf(MapAnchorKind.Start, map.Areas[0].ZoneId)[0].Position, open);
+            var failures = new List<string>();
+
+            bool Near(Vector3 p, float r)
+            {
+                for (float dx = -r; dx <= r; dx += 0.5f)
+                for (float dz = -r; dz <= r; dz += 0.5f)
+                    if (grid.Reached(seen, p + new Vector3(dx, 0f, dz))) return true;
+                return false;
+            }
+
+            foreach (MapAnchor a in map.Anchors)
+                if (!grid.Reached(seen, a.Position)) failures.Add($"자리 {a.Kind} {a.Position} {a.Label}");
+            foreach (ZoneArea area in map.Areas)
+                foreach (LockSite site in LockSiteTable.OpenHouses(map, area.ZoneId))
+                {
+                    Rect r = site.Footprint;
+                    var door = new Vector3(r.center.x, 0f, r.yMin - 1.5f);
+                    if (!Near(door, 1.5f)) failures.Add($"집 {site.ZoneId} {r} 문 앞");
+                }
+            foreach (Vector2[] line in PixelDress.Paths(0))
+                for (int i = 1; i < line.Length; i++)
+                    for (float t = 0f; t <= 1f; t += 0.1f)
+                    {
+                        Vector2 q = Vector2.Lerp(line[i - 1], line[i], t);
+                        var p = new Vector3(q.x, 0f, q.y);
+                        if (map.InBounds(p, 2f) && !Near(p, 2f)) failures.Add($"길 {q}");
+                    }
+            Assert.IsEmpty(failures, string.Join("\n", failures));
+        }
+
+        [Test]
+        public void 섬_모양_0장_가장자리는_깊이가_제각각이다()
+        {
+            ChapterMap map = ZoneMapTable.Of(0);
+            // 판 둘레를 4m 마다 돌며 「끝에서 안쪽으로 처음 걷는 땅이 나오는 깊이」를 잰다 — 네모 테가 아니라 들쭉날쭉해야 한다
+            var depths = new List<float>();
+            void Probe(Vector2 edge, Vector2 inward)
+            {
+                for (float d = 0f; d < 80f; d += 1f)
+                {
+                    Vector2 q = edge + inward * d;
+                    if (!map.IsBlocked(new Vector3(q.x, 0f, q.y), 0.5f)) { depths.Add(d); return; }
+                }
+                depths.Add(80f);
+            }
+            for (float x = -map.HalfSize.x + 6f; x < map.HalfSize.x - 6f; x += 4f)
+            {
+                Probe(new Vector2(x, -map.HalfSize.y), Vector2.up);
+                Probe(new Vector2(x, map.HalfSize.y), Vector2.down);
+            }
+            for (float z = -map.HalfSize.y + 6f; z < map.HalfSize.y - 6f; z += 4f)
+            {
+                Probe(new Vector2(-map.HalfSize.x, z), Vector2.right);
+                Probe(new Vector2(map.HalfSize.x, z), Vector2.left);
+            }
+            depths.Sort();
+            float p10 = depths[depths.Count / 10], p90 = depths[depths.Count * 9 / 10];
+            Assert.GreaterOrEqual(p90 - p10, 18f, $"깊이 10% {p10}m · 90% {p90}m — 고르면 네모로 읽힌다");
+            Assert.GreaterOrEqual(depths[depths.Count - 1], 25f, "어딘가는 25m 넘게 깊다");
+        }
+
         private sealed class WalkGrid
         {
             private const float Cell = 0.5f;

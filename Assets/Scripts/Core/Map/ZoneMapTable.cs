@@ -280,6 +280,78 @@ public static class ZoneMapTable
     }
 
     private static MapBlock B(MapBlockKind k, float x, float z, float sx, float h, float sz) => new(k, x, z, sx, h, sz);
+
+    /// <summary>
+    /// 【섬 모양 가장자리 — 0장】 (결정 2-160 · 2026-11-23 사용자 「맵도 그냥 네모 모양이 아니라 좀 다이나믹하게 바꾸고」)
+    /// 판 끝에서 안쪽으로 깊이 4 ~ 44m 로 제각각 파고드는 숲 · 대숲(서쪽) · 바위 벼랑(북동) 덩어리 — 걷는 땅이 네모가 아니라
+    /// 만(灣)과 곶이 있는 섬 모양으로 읽힌다. 손으로 고르지 않고 설계 스크립트(~/Dokkaebi-art/map_shape_design.py · 씨앗 19)로 냈다:
+    ///   ① 판 둘레를 따라 노이즈로 깊이를 정하고 네 귀는 둥글게 ② 길(반폭 + 6m) · 모든 자리(12m) · 열린 집(+6m · 문 앞) · 집터 자리(+4m) ·
+    ///   금줄(+8m) · 냇물(+2.5m) 둘레는 비운다 ③ 출발 자리에서 걸어 닿지 않는 틈은 메운다 ④ 2m 칸 네모로 묶는다.
+    /// 숫자 = (가운데 x, z, 폭 x, 폭 z) 넷씩.
+    /// </summary>
+    private static MapBlock[] Chapter0Shore()
+    {
+        float[] forest =
+        {
+            -125f, -105f, 10f, 20f,   -75f, -104f, 10f, 22f,   -26f, -111f, 4f, 8f,   12f, -113f, 36f, 4f,
+            73f, -104f, 6f, 22f,   122f, -105f, 16f, 20f,   3f, -110f, 18f, 2f,   27f, -110f, 6f, 2f,
+            2f, -108f, 16f, 2f,   28f, -108f, 4f, 2f,   -25f, -106f, 2f, 2f,   1f, -105f, 14f, 4f,
+            29f, -105f, 2f, 4f,   0f, -101f, 12f, 4f,   -48f, -95f, 16f, 4f,   29f, -95f, 2f, 4f,
+            92f, -96f, 32f, 2f,   112f, -96f, 4f, 2f,   -124f, -93f, 8f, 4f,   82f, -94f, 12f, 2f,
+            -161f, -76f, 18f, 34f,   -76f, -92f, 8f, 2f,   -47f, -92f, 14f, 2f,   27f, -90f, 2f, 6f,
+            78f, -92f, 12f, 2f,   -125f, -89f, 6f, 4f,   -46f, -90f, 4f, 2f,   137f, -87f, 6f, 4f,
+            165f, -87f, 10f, 4f,   -126f, -86f, 4f, 2f,   -127f, -84f, 2f, 2f,   136f, -81f, 4f, 8f,
+            166f, -67f, 8f, 36f,   161f, -64f, 2f, 30f,   -144f, -76f, 16f, 2f,   -145f, -73f, 14f, 4f,
+            159f, -62f, 2f, 26f,   157f, -61f, 2f, 24f,   -146f, -70f, 12f, 2f,   154f, -60f, 4f, 22f,
+            -147f, -68f, 10f, 2f,   151f, -63f, 2f, 12f,   -150f, -66f, 4f, 2f,   -151f, -64f, 2f, 2f,
+            149f, -61f, 2f, 8f,   147f, -61f, 2f, 4f,   -162f, -55f, 16f, 8f,   -163f, -50f, 14f, 2f,
+            153f, -46f, 2f, 6f,   153f, -13f, 2f, 52f,   151f, -17f, 2f, 36f,   149f, -18f, 2f, 30f,
+            147f, -7f, 2f, 4f,   151f, 9f, 2f, 4f,   162f, 17f, 16f, 16f,   153f, 20f, 2f, 10f,
+            150f, 20f, 4f, 6f,   147f, 20f, 2f, 2f,   148f, 35f, 4f, 8f,   145f, 34f, 2f, 2f,
+            149f, 40f, 2f, 2f,   158f, 57f, 24f, 4f,   159f, 61f, 22f, 4f,   -153f, 76f, 2f, 18f,
+            -162f, 77f, 16f, 16f,   -151f, 77f, 2f, 16f,   -148f, 78f, 4f, 14f,   -144f, 79f, 4f, 12f,
+            -141f, 80f, 2f, 10f,   -139f, 82f, 2f, 6f,   -137f, 83f, 2f, 4f,   -135f, 84f, 2f, 2f,
+            -107f, 93f, 10f, 8f,   -129f, 94f, 2f, 6f,   -116f, 94f, 8f, 6f,   -101f, 94f, 2f, 6f,
+            5f, 103f, 2f, 24f,   -121f, 95f, 2f, 4f,   7f, 104f, 2f, 22f,   -127f, 96f, 2f, 2f,
+            -99f, 96f, 2f, 2f,   9f, 105f, 2f, 20f,   11f, 107f, 2f, 16f,   3f, 108f, 2f, 14f,
+            37f, 108f, 2f, 14f,   1f, 109f, 2f, 12f,   13f, 109f, 2f, 12f,   33f, 109f, 6f, 12f,
+            15f, 110f, 2f, 10f,   29f, 110f, 2f, 10f,   22f, 111f, 12f, 8f,
+        };
+        float[] bamboo =
+        {
+            -160f, -9f, 20f, 4f,   -161f, -6f, 18f, 2f,   -162f, -4f, 16f, 2f,   -163f, -1f, 14f, 4f,
+            -164f, 6f, 12f, 10f,   -157f, 7f, 2f, 8f,   -155f, 9f, 2f, 4f,   -153f, 37f, 2f, 28f,
+            -151f, 37f, 2f, 24f,   -149f, 37f, 2f, 16f,   -147f, 36f, 2f, 6f,
+        };
+        float[] rock =
+        {
+            160f, 65f, 20f, 4f,   161f, 68f, 18f, 2f,   162f, 70f, 16f, 2f,   134f, 82f, 4f, 22f,
+            163f, 72f, 14f, 2f,   131f, 94f, 2f, 42f,   164f, 74f, 12f, 2f,   129f, 80f, 2f, 10f,
+            137f, 84f, 2f, 18f,   165f, 77f, 10f, 4f,   127f, 81f, 2f, 8f,   166f, 86f, 8f, 14f,
+            125f, 83f, 2f, 4f,   123f, 84f, 2f, 2f,   139f, 89f, 2f, 8f,   161f, 89f, 2f, 8f,
+            141f, 91f, 2f, 4f,   159f, 91f, 2f, 4f,   143f, 92f, 2f, 2f,   157f, 92f, 2f, 2f,
+            133f, 104f, 2f, 22f,
+        };
+        var list = new List<MapBlock>();
+        void Add(MapBlockKind k, float[] v, float h)
+        {
+            for (int i = 0; i + 3 < v.Length; i += 4)
+                list.Add(new MapBlock(k, v[i], v[i + 1], v[i + 2], h, v[i + 3]));
+        }
+        Add(MapBlockKind.Forest, forest, 8f);
+        Add(MapBlockKind.Bamboo, bamboo, 6f);
+        Add(MapBlockKind.Rock, rock, 3f);
+        return list.ToArray();
+    }
+
+    /// <summary>덩어리 배열 뒤에 더 붙인다.</summary>
+    private static MapBlock[] Also(this MapBlock[] a, MapBlock[] more)
+    {
+        var r = new MapBlock[a.Length + more.Length];
+        a.CopyTo(r, 0);
+        more.CopyTo(r, a.Length);
+        return r;
+    }
     private static MapAnchor A(MapAnchorKind k, string zone, float x, float z, string label = null) => new(k, zone, x, z, label);
     private static MapAnchor L(string zone, float x, float z, string label) => new(MapAnchorKind.Landmark, zone, x, z, label);
     private static MapGate G(string zone, float x, float z, float sx, float sz) => new(zone, x, z, sx, sz);
@@ -341,7 +413,7 @@ public static class ZoneMapTable
             B(MapBlockKind.Bamboo, 140f, -20f, 16f, 6f, 24f),
             B(MapBlockKind.Forest, 70f, -40f, 16f, 8f, 24f),
             B(MapBlockKind.Forest, 112f, 60f, 24f, 8f, 16f),
-        },
+        }.Also(Chapter0Shore()),
         new[]
         {
             new ZoneArea("0-1", -170f, -115f, 38f, 115f),

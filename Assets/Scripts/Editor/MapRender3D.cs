@@ -156,7 +156,7 @@ public sealed class MapRender3D : System.IDisposable
                 float n = (Mathf.PerlinNoise(x * 0.03f + 13f, y * 0.03f + 77f) - 0.5f) * 6f;
                 float edge0 = Mathf.Min(Mathf.Min(x, dw - 1 - x), Mathf.Min(y, dh - 1 - y));
                 // 숲 깊이 어둠은 판 끝 가까이에서만 — 안쪽에 구멍이 뚫린 듯 보이지 않게
-                float a = Ss(3f, 16f, d[i] + n) * (1f - Ss(12f, 30f, edge0));
+                float a = Ss(2f, 13f, d[i] + n) * (1f - Ss(40f, 70f, edge0));   // 결정 2-160 — 섬 가장자리 숲이 깊어져 판 끝 70m 안까지 따라 잠긴다
                 // 판 네모 끝(길목이 판 밖으로 나가는 곳)도 살짝 어둡게
                 float edge = Mathf.Min(Mathf.Min(x, dw - 1 - x), Mathf.Min(y, dh - 1 - y));
                 // 판 네모 끝 — 큰 노이즈로 흔들어 네모가 아니게 (걷는 땅이 판 끝까지 닿은 곳도 어둠에 잠기며 섬처럼)
