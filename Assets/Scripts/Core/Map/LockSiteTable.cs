@@ -159,14 +159,16 @@ public static class LockSiteTable
     /// </summary>
     public static readonly (string Zone, Vector2 Center, Vector2 Size)[] Chapter0Plots =
     {
-        ("0-1", new Vector2(-128f, -38f), new Vector2(38f, 36f)),   // 헛간 마을 북쪽 (튼ㅁ자까지 들어감)
-        ("0-1", new Vector2(-64.5f, -65f), new Vector2(34f, 30f)),  // 냇가 쉼터
-        ("0-1", new Vector2(0f, -62f), new Vector2(32f, 28f)),      // 냇물 건너 대숲 곁
-        ("0-1", new Vector2(-17f, 84f), new Vector2(32f, 30f)),     // 방앗간 마을 북쪽
-        ("0-1", new Vector2(8f, -22f), new Vector2(30f, 30f)),      // 고목 앞
-        ("0-2", new Vector2(100f, -36f), new Vector2(34f, 30f)),    // 동쪽 야영지
-        ("0-2", new Vector2(79.5f, 30f), new Vector2(37.5f, 36f)),  // 고목 너머 움막
-        ("0-2", new Vector2(111.5f, -74f), new Vector2(33f, 27f)),    // 동쪽 야영지 남쪽
+        ("0-1", new Vector2(-111f, -38f), new Vector2(38f, 36f)),   // 헛간 마을 1
+        ("0-1", new Vector2(-137f, 76f), new Vector2(34f, 30f)),   // 헛간 마을 2
+        ("0-1", new Vector2(-117f, -154f), new Vector2(34f, 30f)),   // 냇가 쉼터 1
+        ("0-1", new Vector2(-79f, -101f), new Vector2(30f, 28f)),   // 냇가 쉼터 2
+        ("0-1", new Vector2(-106f, 124f), new Vector2(38f, 34f)),   // 방앗간 마을 1
+        ("0-1", new Vector2(-94f, 79f), new Vector2(32f, 28f)),   // 방앗간 마을 2
+        ("0-2", new Vector2(144f, -23f), new Vector2(34f, 30f)),   // 고목 너머 움막 1
+        ("0-2", new Vector2(186f, -23f), new Vector2(30f, 26f)),   // 고목 너머 움막 2
+        ("0-2", new Vector2(120f, -216f), new Vector2(38f, 34f)),   // 동쪽 야영지 1
+        ("0-2", new Vector2(165f, -212f), new Vector2(32f, 28f)),   // 동쪽 야영지 2
     };
 
     /// <summary>그 장의 집터 자리 네모들 (길이 피해 간다).</summary>

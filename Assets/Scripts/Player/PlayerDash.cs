@@ -101,10 +101,10 @@ public class PlayerDash : MonoBehaviour
         {
             // 속도를 매 물리 프레임 재설정한다.
             // 충돌로 속도가 깎여도 남은 시간 동안 계속 밀어붙이기 위함이다.
-            rb.linearVelocity = new Vector3(
+            rb.linearVelocity = PlayerMovement.LandStep(rb.position, new Vector3(   // 대시도 물로는 못 들어간다 (결정 2-179)
                 direction.x * speed,
                 0f,
-                direction.z * speed);
+                direction.z * speed));
 
             yield return new WaitForFixedUpdate();
 

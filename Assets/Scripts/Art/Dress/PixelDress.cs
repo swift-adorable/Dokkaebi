@@ -59,30 +59,145 @@ public static class PixelDress
     /// </summary>
     public static readonly Vector2[][] Chapter0Paths =
     {
-        // 【큰길】 (제로존의 포장길 자리) — 헛간 → 언덕 남쪽 → 냇물 → 고목 앞 갈림
-        new Vector2[] { new(-126f, -70f), new(-104f, -62f), new(-80f, -52f), new(-62f, -30f), new(-48f, -8f), new(-30f, -2f), new(-14f, 0f), new(0f, 0f), new(20f, 0f) },
-        // 고목 양옆 두 갈래 (금줄 자리) → 0-2 출발
-        new Vector2[] { new(20f, 0f), new(26f, -22f), new(48f, -22f), new(64f, 0f) },
-        new Vector2[] { new(20f, 0f), new(26f, 22f), new(48f, 22f), new(64f, 0f) },
-        // 0-2 큰길 — 동남 길목 · 동북 길목(선물 자리를 지난다)
-        new Vector2[] { new(64f, 0f), new(88f, -12f), new(112f, -24f), new(128f, -48f), new(150f, -82f) },
-        new Vector2[] { new(64f, 0f), new(92f, 22f), new(120f, 24f), new(132f, 48f), new(150f, 82f) },
-        // 방앗간 길 → 북쪽 길목 · 남쪽 길목
-        new Vector2[] { new(-14f, 0f), new(-12f, 20f), new(-10f, 44f), new(4f, 78f), new(22f, 96f) },
-        new Vector2[] { new(0f, 0f), new(6f, -30f), new(16f, -60f), new(18f, -100f) },
-        // 흙길 그물 (제로존 숲길처럼 큰길에서 갈라져 마을 · 줍기 자리로)
-        new Vector2[] { new(-104f, -62f), new(-118f, -30f), new(-104f, 0f), new(-96f, 40f), new(-110f, 56f), new(-130f, 70f) },
-        new Vector2[] { new(-48f, -8f), new(-56f, 30f), new(-50f, 56f), new(-30f, 58f), new(-10f, 44f) },
-        new Vector2[] { new(-80f, -52f), new(-76f, -78f), new(-56f, -80f), new(-24f, -84f), new(12f, -66f) },
-        new Vector2[] { new(-126f, -70f), new(-140f, -56f), new(-146f, -30f) },
-        new Vector2[] { new(88f, -12f), new(90f, -40f), new(104f, -62f), new(118f, -46f) },
-        new Vector2[] { new(92f, 22f), new(84f, 48f), new(78f, 70f) },
-        new Vector2[] { new(112f, -24f), new(140f, 4f) },
-        new Vector2[] { new(-10f, 44f), new(12f, 50f), new(26f, 64f) },
+        // 큰길 — 헛간(출발) → 봇짐 → 대숲 밤길 → 언덕 아래 → 냇물 여울 → 고목 앞
+        new Vector2[] { new(-203.6f, -26.5f), new(-199.8f, -24.9f), new(-194.4f, -22.5f), new(-188.2f, -19.8f), new(-181.9f, -17f), new(-176.3f, -14.3f), new(-171.5f, -11.7f), new(-166.9f, -8.9f), new(-162.5f, -6.2f), new(-158f, -3.6f), new(-153.3f, -1.3f), new(-148.3f, 0.9f), new(-143.2f, 3f), new(-138f, 4.9f), new(-132.7f, 6.4f), new(-127.5f, 7.3f), new(-122.3f, 7.6f), new(-117f, 7.3f), new(-111.8f, 6.6f), new(-106.6f, 5.6f), new(-101.6f, 4.4f), new(-96.9f, 2.9f), new(-92.4f, 1f), new(-88f, -1.2f), new(-83.4f, -3.4f), new(-78.6f, -5.6f), new(-73.4f, -7.8f), new(-67.9f, -10f), new(-62.3f, -12.2f), new(-56.7f, -14.6f), new(-51.3f, -17.1f), new(-46f, -19.8f), new(-40.7f, -22.6f), new(-35.4f, -25.5f), new(-30.4f, -28.5f), new(-25.5f, -31.5f), new(-20.8f, -34.6f), new(-16.2f, -37.7f), new(-11.8f, -40.9f), new(-7.7f, -44.1f), new(-3.9f, -47.3f), new(0.5f, -51.6f), new(4.6f, -56.2f), new(8f, -60.3f), new(10.4f, -63.1f), new(7.1f, -76.7f) },
+        // 고목 남쪽 갈래 (금줄)
+        new Vector2[] { new(7.1f, -76.7f), new(8.7f, -79.8f), new(11f, -84.3f), new(13.6f, -89f), new(16.1f, -92.7f), new(19.3f, -96f), new(22.6f, -98.4f), new(26.1f, -99.7f), new(30.1f, -100f), new(34.3f, -99.3f), new(38.1f, -97.7f), new(41.2f, -95f), new(43.8f, -91.4f), new(46.1f, -87.7f), new(48.2f, -83.7f), new(49.9f, -79.6f), new(51.1f, -76.7f) },
+        // 고목 북쪽 갈래 (금줄)
+        new Vector2[] { new(7.1f, -76.7f), new(8.2f, -73.8f), new(9.9f, -69.6f), new(12.1f, -65.7f), new(15f, -62.4f), new(18.4f, -59.3f), new(22.1f, -56.7f), new(26f, -54.6f), new(30.2f, -53f), new(34.1f, -52.7f), new(37.7f, -54.2f), new(41.1f, -57f), new(44.1f, -60.7f), new(46.2f, -64.5f), new(48.2f, -69.2f), new(49.9f, -73.6f), new(51.1f, -76.7f) },
+        // 읍내 → 북쪽 들 → 방앗간 마을 → 노량 나루 길목
+        new Vector2[] { new(-78.6f, -5.6f), new(-77.5f, -2f), new(-76f, 2.8f), new(-74.2f, 8.7f), new(-72.4f, 15f), new(-70.9f, 21.4f), new(-70f, 27.4f), new(-69.6f, 32.4f), new(-69.5f, 37.4f), new(-69.6f, 42.6f), new(-69.9f, 47.8f), new(-70.4f, 53f), new(-70.9f, 58.1f), new(-71.5f, 63.3f), new(-72.2f, 68.4f), new(-73.1f, 73.3f), new(-74.1f, 78.3f), new(-75.3f, 83.3f), new(-76.4f, 88.4f), new(-77.5f, 93.7f), new(-78.6f, 99.2f), new(-79.5f, 104.2f), new(-80.4f, 109.5f), new(-81.4f, 114.8f), new(-82.3f, 120.3f), new(-83.2f, 125.8f), new(-84.1f, 131.4f), new(-85f, 136.9f), new(-85.8f, 142.3f), new(-86.6f, 147.7f), new(-87.3f, 153.1f), new(-88f, 158.5f), new(-88.7f, 163.9f), new(-89.4f, 169.2f), new(-90.1f, 174.6f), new(-90.8f, 180f), new(-91.6f, 185.4f), new(-92.5f, 190.9f), new(-93.4f, 196.4f), new(-94.4f, 202.1f), new(-95.3f, 207.7f), new(-96.3f, 213.2f), new(-97.2f, 218.5f), new(-98f, 223.7f), new(-98.7f, 228.5f), new(-99.5f, 234.5f), new(-100.4f, 240.2f), new(-101f, 245.6f), new(-101.5f, 250.6f), new(-101.7f, 255.5f), new(-101.6f, 260.1f), new(-100.3f, 267f), new(-98.2f, 273.5f), new(-95.9f, 279.1f), new(-96f, 280f) },
+        // 냇물 다리 → 남서 반도 — 냇가 쉼터 → 남서 곶 길목
+        new Vector2[] { new(-153.3f, -1.3f), new(-154f, -4.5f), new(-155.1f, -8.9f), new(-156.3f, -14.2f), new(-157.6f, -19.9f), new(-158.9f, -25.9f), new(-159.9f, -31.8f), new(-160.5f, -37.2f), new(-160.9f, -42.4f), new(-161.1f, -47.5f), new(-161.2f, -52.7f), new(-161.1f, -57.9f), new(-160.7f, -63f), new(-160.1f, -68.1f), new(-159.1f, -73.1f), new(-157.8f, -78.1f), new(-156.2f, -83f), new(-154.4f, -87.9f), new(-152.3f, -92.8f), new(-149.9f, -97.5f), new(-147.4f, -102f), new(-144.7f, -106.2f), new(-141.2f, -110.7f), new(-137.1f, -114.8f), new(-132.9f, -118.7f), new(-128.5f, -122.5f), new(-124.2f, -126.4f), new(-120.3f, -130.6f), new(-117.1f, -134.4f), new(-113.8f, -138.3f), new(-110.6f, -142.2f), new(-107.5f, -146.3f), new(-104.7f, -150.4f), new(-102.2f, -154.8f), new(-100.2f, -159.3f), new(-98.6f, -164f), new(-97.2f, -169f), new(-96f, -174.1f), new(-95.3f, -179.3f), new(-95f, -184.6f), new(-95.2f, -189.9f), new(-95.9f, -195.2f), new(-97.3f, -200.1f), new(-99.4f, -205.3f), new(-102f, -210.8f), new(-104.9f, -216.1f), new(-107.9f, -221.2f), new(-110.6f, -225.8f), new(-112.9f, -229.7f), new(-114.5f, -232.6f) },
+        // 0-2 북쪽 바닷가 — 움막 → 동쪽 곶 길목
+        new Vector2[] { new(51.1f, -76.7f), new(52.7f, -73.6f), new(54.2f, -70.4f), new(55.8f, -67.3f), new(57.3f, -64.2f), new(58.9f, -61f), new(60.5f, -57.9f), new(62f, -54.8f), new(63.6f, -51.6f), new(65.7f, -48.9f), new(67.9f, -46.2f), new(70.1f, -43.4f), new(72.2f, -40.6f), new(74.5f, -38f), new(76.8f, -35.3f), new(79.2f, -32.8f), new(81.7f, -30.3f), new(84.4f, -28.1f), new(87.2f, -26.1f), new(90.2f, -24.3f), new(93.4f, -22.7f), new(96.5f, -21.2f), new(99.7f, -19.8f), new(103f, -18.5f), new(106.3f, -17.3f), new(109.6f, -16.3f), new(113f, -15.2f), new(116.3f, -14.3f), new(119.7f, -13.4f), new(123.1f, -12.7f), new(126.6f, -12.1f), new(130.1f, -11.6f), new(133.5f, -11.3f), new(137f, -11.4f), new(140.5f, -11.5f), new(144f, -11.9f), new(147.5f, -12.4f), new(150.9f, -13.2f), new(154.2f, -14.1f), new(157.5f, -15.5f), new(160.6f, -17f), new(163.8f, -18.5f), new(167f, -20f), new(170.2f, -21.3f), new(173.6f, -22.2f), new(177f, -22.9f), new(180.5f, -22.8f), new(184f, -22.5f), new(187.5f, -22f), new(190.9f, -21.3f), new(194.3f, -20.5f), new(197.7f, -19.6f), new(200.1f, -19f) },
+        // 0-2 가운데 골짜기 — 야영지 → 남쪽 갯가 길목
+        new Vector2[] { new(149.7f, -12.8f), new(151.1f, -16f), new(152.7f, -19.1f), new(154.2f, -22.3f), new(155.7f, -25.5f), new(157.2f, -28.6f), new(158.6f, -31.8f), new(160f, -35f), new(161.3f, -38.3f), new(162.6f, -41.5f), new(163.7f, -44.9f), new(164.6f, -48.2f), new(165.5f, -51.6f), new(166.1f, -55.1f), new(166.6f, -58.5f), new(167.1f, -62f), new(167.3f, -65.5f), new(167.5f, -69f), new(167.6f, -72.5f), new(167.7f, -76f), new(167.7f, -79.5f), new(167.7f, -83f), new(167.5f, -86.5f), new(167.4f, -90f), new(167.2f, -93.5f), new(167f, -97f), new(166.8f, -100.5f), new(166.5f, -103.9f), new(166.1f, -107.4f), new(165.8f, -110.9f), new(165.4f, -114.4f), new(164.9f, -117.8f), new(164.4f, -121.3f), new(163.8f, -124.8f), new(163.2f, -128.2f), new(162.5f, -131.6f), new(161.7f, -135.1f), new(161f, -138.5f), new(160.2f, -141.9f), new(159.3f, -145.3f), new(158.4f, -148.6f), new(157.3f, -152f), new(156.2f, -155.3f), new(155f, -158.6f), new(153.8f, -161.9f), new(152.6f, -165.2f), new(151.3f, -168.4f), new(150.1f, -171.7f), new(148.8f, -175f), new(147.6f, -178.2f), new(146.3f, -181.5f), new(145.1f, -184.8f), new(144f, -188.1f), new(142.8f, -191.4f), new(141.5f, -194.6f), new(140.1f, -197.9f), new(138.8f, -201.1f), new(137.5f, -204.3f), new(136.3f, -207.6f), new(135.4f, -211f), new(135f, -214.5f), new(135.4f, -217.9f), new(137f, -221f), new(139f, -223.9f), new(141.4f, -226.3f), new(144.1f, -228.5f), new(147f, -230.6f), new(150f, -232.4f), new(153f, -234.2f), new(156.1f, -235.8f), new(157.3f, -236.4f) },
+        // trail11
+        new Vector2[] { new(-63f, 149f), new(-66.8f, 150.9f), new(-71.1f, 150.2f), new(-75f, 148.4f), new(-78.7f, 146.5f), new(-82.5f, 144.5f), new(-85f, 143f) },
+        // trail12
+        new Vector2[] { new(-16.1f, -78.4f), new(-15.3f, -78.3f), new(-15.9f, -75.4f), new(-17.2f, -72.7f), new(-18.4f, -69.9f), new(-18.5f, -66.9f), new(-17.3f, -64.2f), new(-15.9f, -61.5f), new(-14.5f, -58.9f), new(-13.2f, -56.2f), new(-12f, -53.4f), new(-10.7f, -50.7f), new(-8.9f, -48.4f), new(-6.1f, -47.5f), new(-3.2f, -47.9f), new(-2.2f, -48.2f), new(-2.6f, -48.6f) },
+        // trail16
+        new Vector2[] { new(101f, -239f), new(104.1f, -235.7f), new(106.6f, -231.8f), new(109.7f, -227.5f), new(112.9f, -225.9f), new(116.4f, -225.2f), new(120.6f, -224.6f), new(124.3f, -224f), new(128f, -222.7f), new(132.5f, -220.8f), new(135f, -219f) },
+        // trail19
+        new Vector2[] { new(-145.9f, -162.6f), new(-143f, -160.6f), new(-139.9f, -159.3f), new(-136.4f, -159.6f), new(-132.9f, -160f), new(-129.4f, -160.4f), new(-126f, -160.4f), new(-122.5f, -160.2f), new(-119f, -159.8f), new(-115.5f, -159.1f), new(-112.3f, -157.8f), new(-109.4f, -155.9f), new(-107.2f, -153.3f), new(-105f, -151f) },
+        // trail20
+        new Vector2[] { new(-65f, -125f), new(-63f, -123f), new(-66.8f, -124.9f), new(-71f, -125.8f), new(-74.1f, -128.9f), new(-77f, -132.3f), new(-79.9f, -135.8f), new(-83.3f, -139.3f), new(-88f, -140.9f), new(-92.7f, -141.1f), new(-97.2f, -141.1f), new(-101.7f, -141f), new(-106.2f, -140.2f), new(-110.7f, -139.2f), new(-113f, -139f) },
+        // trail23
+        new Vector2[] { new(-223f, 63f), new(-222.8f, 58.5f), new(-220.6f, 55f), new(-217.2f, 52.1f), new(-213.7f, 49.1f), new(-210.3f, 46.2f), new(-207.2f, 42.6f), new(-207f, 37.9f), new(-207.3f, 33.5f), new(-208.3f, 29.4f), new(-208.3f, 25.1f), new(-207.5f, 20.9f), new(-206.9f, 16.6f), new(-204.8f, 12.9f), new(-200.3f, 11.1f), new(-196.8f, 8.2f), new(-193.4f, 4.8f), new(-191.3f, 2f), new(-190.6f, -1.5f), new(-190.8f, -6.3f), new(-191.6f, -10.6f), new(-191.3f, -14.8f), new(-189.6f, -18.4f), new(-189f, -19f) },
+        // trail24
+        new Vector2[] { new(-203f, 97f), new(-204.8f, 93.1f), new(-206.1f, 88.9f), new(-208.7f, 85f), new(-211.4f, 81.4f), new(-213.9f, 78.5f), new(-215f, 75.2f), new(-215.9f, 70.7f), new(-218.8f, 67.1f), new(-222f, 64f), new(-223f, 63f) },
+        // loop1
+        new Vector2[] { new(-203f, 97f), new(-198.8f, 97.8f), new(-195.9f, 101.2f), new(-193.5f, 105.1f), new(-191f, 108.9f), new(-189f, 112f), new(-188.5f, 115.7f), new(-187.2f, 119.2f), new(-187.1f, 123.2f), new(-186.8f, 127f), new(-185.1f, 130.5f), new(-182.6f, 133.4f), new(-179.3f, 136.7f), new(-176.1f, 139.9f), new(-172.9f, 143f), new(-170f, 145.5f), new(-168.2f, 148.7f), new(-165.7f, 152.8f), new(-161.9f, 156.2f), new(-158.5f, 159.1f), new(-155.2f, 162.2f), new(-152.3f, 164.9f), new(-151f, 168.3f), new(-149.1f, 172.5f), new(-145.1f, 175.4f), new(-141.8f, 178.2f), new(-141f, 179f), new(-139f, 181f) },
+        // loop2
+        new Vector2[] { new(-139f, 181f), new(-136f, 184.3f), new(-135.4f, 188.5f), new(-135.9f, 193f), new(-136.4f, 197.6f), new(-135.7f, 202.5f), new(-132.8f, 206.6f), new(-129.9f, 209.9f), new(-127.9f, 213.7f), new(-127.8f, 218.4f), new(-126.2f, 221.5f), new(-123.2f, 223.6f), new(-118.9f, 225.8f), new(-117f, 227f), new(-115f, 229f) },
+        // loop3
+        new Vector2[] { new(-115f, 229f), new(-111.9f, 232.2f), new(-109f, 235.8f), new(-106.1f, 239.5f), new(-102.1f, 242.3f), new(-97.9f, 243.9f), new(-93.9f, 245.9f), new(-89f, 246.9f), new(-84.2f, 246.9f), new(-79.2f, 246.3f), new(-75.8f, 244.9f), new(-73.4f, 242.1f), new(-71f, 237.9f), new(-68.6f, 233.8f), new(-65.8f, 230.1f), new(-62.5f, 227.4f), new(-59.5f, 224.3f), new(-56.2f, 221.3f), new(-52.2f, 218.8f), new(-48.2f, 217.1f), new(-47f, 217f), new(-49f, 217f) },
+        // loop4
+        new Vector2[] { new(-115f, -143f), new(-118.5f, -143f), new(-122f, -143.2f), new(-125.5f, -143.5f), new(-129f, -143.8f), new(-132.4f, -144.2f), new(-135.2f, -144.4f) },
+        // loop5
+        new Vector2[] { new(-163f, -167f), new(-162.9f, -171.5f), new(-161.2f, -175.4f), new(-159.9f, -179.5f), new(-158.5f, -183.6f), new(-157f, -187.2f), new(-155.8f, -191.3f), new(-154f, -195.5f), new(-152.3f, -199.8f), new(-148.3f, -202.5f), new(-144.4f, -204.9f), new(-140.6f, -207.4f), new(-136.9f, -210.2f), new(-133.8f, -213.4f), new(-131.3f, -216.9f), new(-127.8f, -219.2f), new(-123.3f, -220.8f), new(-118.8f, -221.9f), new(-114.3f, -220.7f), new(-110.1f, -219.2f), new(-109f, -219f), new(-107.2f, -220f) },
+        // loop6
+        new Vector2[] { new(-115f, -143f), new(-110.5f, -143.1f), new(-106.2f, -142.8f), new(-102f, -144f), new(-97.6f, -145f), new(-93.1f, -145.2f), new(-88.2f, -144.7f), new(-84.7f, -143.6f), new(-81.9f, -141.2f), new(-79.9f, -138.3f), new(-77.7f, -134.1f), new(-76.3f, -129.7f), new(-73.4f, -126f), new(-69.1f, -124.6f), new(-65f, -125f) },
+        // loop7
+        new Vector2[] { new(63f, -115.7f), new(63f, -119.2f), new(63.2f, -122.7f), new(64f, -126.1f), new(65.8f, -129f), new(66.5f, -132.5f), new(66.7f, -135.9f), new(66.5f, -139.4f), new(66.7f, -142.8f), new(67.4f, -146.2f), new(67.4f, -149.7f), new(66.4f, -153.1f), new(65.9f, -156.5f), new(66f, -160f), new(66.8f, -163.4f), new(68.4f, -166.3f), new(69f, -167f) },
+        // loop8
+        new Vector2[] { new(69f, -167f), new(72.2f, -170.1f), new(75.8f, -172.9f), new(79.6f, -175.5f), new(83.3f, -178.1f), new(87.1f, -180.8f), new(90.9f, -184f), new(93.4f, -187.5f), new(96f, -190.5f), new(98.5f, -194.3f), new(100.5f, -198.7f), new(102.3f, -203.2f), new(104.2f, -207.6f), new(107.3f, -210.6f), new(110.9f, -213.2f), new(113f, -215f), new(116.2f, -218.2f), new(117f, -222.5f), new(117f, -225f) },
+        // trail7
+        new Vector2[] { new(-135.6f, 187.1f), new(-135.8f, 187.1f), new(-132.6f, 185.8f), new(-129.2f, 186.1f), new(-126.2f, 187.9f), new(-123.4f, 190f), new(-120.6f, 192.1f), new(-117.6f, 193.8f), new(-114.3f, 195f), new(-110.8f, 195.3f), new(-107.4f, 194.5f), new(-104.2f, 193.1f), new(-100.8f, 192.2f), new(-97.4f, 191.6f), new(-93.9f, 191.1f), new(-93f, 191f), new(-92.5f, 191.1f) },
+        // westN
+        new Vector2[] { new(-96.2f, 278.3f), new(-95f, 277.8f), new(-97.8f, 275.7f), new(-100.6f, 273.6f), new(-103.4f, 271.5f), new(-106.1f, 269.3f), new(-108.9f, 267.2f), new(-111.6f, 265f), new(-114.3f, 262.8f), new(-116.9f, 260.4f), new(-119.3f, 257.8f), new(-121.6f, 255.3f), new(-124f, 252.6f), new(-126f, 249.8f), new(-127.8f, 246.8f), new(-129.4f, 243.7f), new(-131f, 240.6f), new(-132.2f, 237.3f), new(-133.3f, 234f), new(-133.9f, 230.5f), new(-134.1f, 227f), new(-134.1f, 223.5f), new(-134.1f, 220f), new(-134.1f, 216.5f), new(-134.1f, 213f), new(-133.1f, 209.9f), new(-131.3f, 208.3f) },
+        // 0-2 북동 — 움막 → 길목
+        new Vector2[] { new(-47.5f, 217f), new(-47.3f, 219.2f), new(-44.8f, 216.8f), new(-42.5f, 214.1f), new(-40.4f, 211.3f), new(-38.8f, 208.3f), new(-37.7f, 204.9f), new(-37.7f, 201.5f), new(-39.1f, 198.2f), new(-41.1f, 195.4f), new(-43.5f, 192.9f), new(-46.2f, 190.6f), new(-48.8f, 188.3f), new(-51.5f, 186f), new(-54.4f, 184.1f), new(-57.4f, 182.4f), new(-60.5f, 180.8f), new(-63.7f, 179.3f), new(-67f, 178f), new(-70.4f, 177.5f), new(-73.9f, 177.5f), new(-77.4f, 177.5f), new(-80.9f, 177.6f), new(-84.4f, 178f), new(-87.8f, 178.2f), new(-90.5f, 177.9f) },
+        // forestE
+        new Vector2[] { new(-21f, -65f), new(-20.5f, -66f), new(-19.1f, -69.2f), new(-17.5f, -72.3f), new(-16.4f, -75.6f), new(-16f, -79.1f), new(-16f, -82.6f), new(-16f, -86.1f), new(-16f, -89.6f), new(-16.3f, -93.1f), new(-17f, -96.5f), new(-18.3f, -99.8f), new(-19.7f, -103f), new(-21.5f, -106f), new(-23.9f, -108.5f), new(-26.7f, -110.5f), new(-29.9f, -112.1f), new(-33f, -113.6f), new(-36f, -115.4f), new(-39.1f, -117.1f), new(-42.3f, -118.5f), new(-45.6f, -119.6f), new(-49f, -120.5f), new(-52.4f, -121.2f), new(-55.8f, -122.1f), new(-59.2f, -123f), new(-62.7f, -123f) },
+        // west02
+        new Vector2[] { new(53.9f, -71.1f), new(52.9f, -70.7f), new(51.5f, -73.9f), new(50.6f, -77.3f), new(50.2f, -80.8f), new(50.1f, -84.3f), new(50.2f, -87.8f), new(50.3f, -91.3f), new(50.1f, -94.7f), new(49.6f, -98.2f), new(49.3f, -101.7f), new(49.2f, -105.2f), new(48.9f, -108.7f), new(47.8f, -112f), new(46.6f, -115.3f), new(45.7f, -118.7f), new(44.9f, -122.1f), new(44.4f, -125.5f), new(44.3f, -129f), new(44.4f, -132.5f), new(44.3f, -136f), new(44.3f, -139.5f), new(44.2f, -143f), new(44.3f, -146.5f), new(45.1f, -149.9f), new(46.5f, -153.1f), new(48.1f, -156.2f), new(50.1f, -159.1f), new(52.4f, -161.7f), new(54.8f, -164.2f), new(57.7f, -166.3f), new(60.8f, -167.8f), new(64f, -169.2f), new(67.2f, -170f), new(69.6f, -167.5f) },
+        // west02b
+        new Vector2[] { new(49.3f, -101.7f), new(51.7f, -104.2f), new(54.2f, -106.7f), new(56.7f, -109.2f), new(59.1f, -111.7f), new(61.5f, -114.2f), new(62.7f, -115.4f) },
+        // dam
+        new Vector2[] { new(-153f, 21f), new(-149.5f, 20.8f), new(-146f, 20.6f), new(-142.5f, 20.5f), new(-139f, 20.5f), new(-135.5f, 20.6f), new(-132f, 20.7f), new(-128.6f, 21.4f), new(-126.1f, 23.7f), new(-124.7f, 26.9f), new(-124.2f, 30.4f), new(-124.1f, 33.9f), new(-124.4f, 37.4f), new(-124.9f, 40.8f), new(-125.6f, 44.3f), new(-126.4f, 47.7f), new(-127.3f, 51f), new(-128.3f, 54.4f), new(-128.9f, 56.7f) },
+        // damS
+        new Vector2[] { new(-128f, 21f), new(-127.3f, 17.6f), new(-126.5f, 14.2f), new(-125.3f, 10.9f), new(-124f, 7.6f), new(-124f, 7.5f) },
+        // millLane
+        new Vector2[] { new(-71.2f, 20.3f), new(-70f, 20f), new(-68.5f, 20f), new(-67f, 20f), new(-65.5f, 20f), new(-64f, 20f), new(-62.5f, 20f) },
+        // lane31
+        new Vector2[] { new(-111f, -57.7f), new(-111.1f, -55.2f), new(-111.6f, -57.7f), new(-112.1f, -60.1f), new(-113.5f, -62.2f), new(-115.5f, -63.6f), new(-117.7f, -64.6f), new(-120.2f, -65.2f), new(-122.7f, -65.1f), new(-125.2f, -64.9f), new(-126.9f, -63.5f), new(-128.1f, -61.3f), new(-130.5f, -61.3f), new(-133f, -61.3f), new(-135.5f, -61.3f), new(-138f, -61.4f), new(-140.5f, -61.4f), new(-143f, -61.4f), new(-145.5f, -61.5f), new(-148f, -61.5f), new(-150.5f, -61.5f), new(-153f, -61.5f), new(-155.5f, -61.5f), new(-158f, -61.6f), new(-160.5f, -61.6f) },
+        // lane33
+        new Vector2[] { new(-117f, -170.7f), new(-114.6f, -171.3f), new(-112.2f, -171.9f), new(-109.7f, -172.5f), new(-107.3f, -173.1f), new(-104.9f, -173.7f), new(-102.5f, -174.4f), new(-100f, -175f), new(-97.6f, -175.6f), new(-95.4f, -176.8f), new(-93f, -177.5f), new(-90.5f, -177.7f), new(-89f, -177.6f), new(-95.4f, -178.5f) },
+        // lane34
+        new Vector2[] { new(-79f, -116.7f), new(-78.6f, -114.2f), new(-78f, -113.6f), new(-77.5f, -116f), new(-77.3f, -118.5f), new(-76.6f, -120.9f), new(-75.3f, -123f), new(-74.1f, -124.7f), new(-73.4f, -126f) },
+        // lane35
+        new Vector2[] { new(-106f, 105.3f), new(-105.9f, 106.2f), new(-104.5f, 104.2f), new(-102.5f, 102.6f), new(-100.3f, 101.4f), new(-98f, 100.4f), new(-95.6f, 100.3f), new(-93.1f, 100.5f), new(-90.6f, 100.4f), new(-88.1f, 100.2f), new(-85.6f, 100.3f), new(-83.1f, 100.5f), new(-80.6f, 100.4f) },
+        // lane37
+        new Vector2[] { new(144f, -39.7f), new(142.9f, -37.4f), new(142.9f, -37.4f), new(144f, -39.7f), new(145.4f, -41.7f), new(147.7f, -42.6f), new(150.2f, -42.7f), new(152.7f, -42.6f), new(155.2f, -42.3f), new(157.7f, -42.2f), new(160f, -42.4f), new(161.4f, -44.5f), new(163.7f, -44.9f) },
+        // lane38
+        new Vector2[] { new(186f, -37.7f), new(187.3f, -35.6f), new(186.5f, -37.2f), new(185f, -39.2f), new(182.9f, -40.5f), new(180.5f, -41f), new(178.1f, -41.5f), new(175.7f, -42.3f), new(173.2f, -42.8f), new(170.8f, -43.3f), new(168.3f, -43.9f), new(165.9f, -44.4f), new(163.7f, -44.9f) },
+        // lane39
+        new Vector2[] { new(120f, -234.7f), new(120f, -236.9f), new(122f, -236.3f), new(124.9f, -235.4f), new(128.3f, -234.2f), new(132.1f, -232.8f), new(135.8f, -231.5f), new(139.2f, -230.3f), new(142.1f, -229.2f), new(144.1f, -228.5f) },
+        // lane40
+        new Vector2[] { new(165f, -227.7f), new(165.7f, -225.3f), new(166.5f, -222.9f), new(167.1f, -220.8f), new(166.1f, -223.1f), new(165.7f, -225.6f), new(165.5f, -228.1f), new(165.1f, -230.5f), new(163.6f, -232.5f), new(161.5f, -233.8f), new(159.1f, -234.4f), new(156.6f, -234.3f), new(154.1f, -234f), new(152.8f, -234f) },
+        // linkG1
+        new Vector2[] { new(-71.5f, 150f), new(-70.4f, 151f), new(-68.5f, 151.5f), new(-66.9f, 152.4f) },
+        // linkG3
+        new Vector2[] { new(-137f, 58.4f), new(-134.7f, 57.4f), new(-132.6f, 56.2f), new(-130.1f, 55.6f), new(-127.6f, 55.6f), new(-125.2f, 55.7f), new(-122.7f, 55.8f), new(-120.2f, 55.8f), new(-117.7f, 55.8f), new(-115.2f, 55.8f), new(-112.7f, 56f), new(-110.2f, 56.4f), new(-107.8f, 57.2f), new(-105.5f, 58f), new(-103.1f, 58.8f), new(-100.6f, 59.3f), new(-98.2f, 59.6f), new(-95.7f, 59.8f), new(-93.2f, 59.8f), new(-90.7f, 59.7f), new(-88.2f, 59.6f), new(-85.7f, 59.6f), new(-83.2f, 59.6f), new(-80.7f, 59.6f), new(-78.2f, 59.5f), new(-75.7f, 59.7f), new(-73.2f, 60.2f), new(-70.8f, 60.8f), new(-71.2f, 60.8f) },
+        // gateG3_1
+        new Vector2[] { new(-94f, 63.3f), new(-94f, 61.8f), new(-94f, 60.3f) },
+        // linkG4
+        new Vector2[] { new(-207.1f, 18.1f), new(-208.9f, 18.9f), new(-210.5f, 20.1f) },
+        // linkG5
+        new Vector2[] { new(-190.9f, -0.2f), new(-191.2f, -0.3f), new(-193.2f, 0.2f), new(-195.6f, 0.6f), new(-198.1f, 0.9f), new(-200.6f, 0.7f), new(-203f, 0f) },
+        // linkG6
+        new Vector2[] { new(-77.3f, -1.3f), new(-77.6f, -1.2f), new(-78.6f, -3.5f), new(-79.3f, -5.9f), new(-80.2f, -8.2f), new(-81.1f, -10.5f), new(-81.6f, -13f), new(-81.9f, -15.5f), new(-82f, -18f), new(-82.1f, -20.5f), new(-82.7f, -22.8f), new(-84.2f, -24.8f), new(-86.1f, -26.5f), new(-87.9f, -28.3f), new(-89.2f, -30.3f), new(-90.4f, -32.6f), new(-91.2f, -34.9f), new(-92f, -37.3f), new(-93.8f, -38.9f), new(-96.2f, -39.6f), new(-98.2f, -40.1f) },
+        // linkG7
+        new Vector2[] { new(-160.4f, -36.6f), new(-162.2f, -35.7f), new(-163f, -35.3f) },
+        // linkG11
+        new Vector2[] { new(165.5f, -51.6f), new(166.9f, -53f), new(168f, -54.6f), new(169.3f, -56f), new(170.4f, -57f) },
+        // linkG13
+        new Vector2[] { new(167.3f, -66.1f), new(168.4f, -66.3f), new(167f, -67.7f), new(165.3f, -68.8f), new(164.4f, -69.3f) },
+        // linkG14
+        new Vector2[] { new(50.4f, -75f), new(49.9f, -75.2f), new(50.7f, -77.6f), new(51f, -80f), new(51f, -82.5f), new(51.1f, -85f), new(50.1f, -85f) },
+        // linkG15
+        new Vector2[] { new(164.5f, -120.7f), new(164.9f, -120.8f), new(166f, -118.5f), new(166.8f, -116.2f), new(167.7f, -113.8f), new(169.1f, -111.8f), new(170.5f, -109.7f), new(171.7f, -107.5f), new(173.4f, -105.7f), new(175.3f, -104f), new(177.2f, -102.5f), new(179.3f, -101.1f), new(181.6f, -100.2f), new(184.1f, -99.5f), new(186.4f, -98.7f) },
+        // linkG17
+        new Vector2[] { new(-135.2f, -144.4f), new(-137.1f, -144.1f), new(-137.6f, -146.6f), new(-137.7f, -149f), new(-137.9f, -151.5f), new(-138f, -154f), new(-138f, -156.5f), new(-138f, -159f), new(-137.9f, -161.5f), new(-137.8f, -163.9f), new(-137.4f, -159.5f) },
+        // linkG18
+        new Vector2[] { new(-161f, -176f), new(-160.1f, -175.7f), new(-160.1f, -174.2f), new(-160.5f, -171.8f), new(-160.4f, -169.3f), new(-159f, -167.2f), new(-156.7f, -166.3f), new(-154.3f, -165.9f), new(-151.8f, -165.5f), new(-149.3f, -165.4f), new(-145.9f, -162.6f) },
+        // linkG20
+        new Vector2[] { new(-95.5f, -191.9f), new(-93.6f, -191.5f), new(-92.2f, -191f) },
+        // linkG21
+        new Vector2[] { new(103.9f, -206.8f), new(102.1f, -207.6f), new(100.2f, -208.4f), new(98.4f, -209.2f), new(97.2f, -208.1f), new(96.3f, -206.4f), new(95.2f, -204.7f), new(94.2f, -203.5f) },
     };
 
     /// <summary>길마다 반폭 (m) — 큰길은 넓게(제로존 포장길), 흙길은 기본(DressPlan.PathHalfWidth).</summary>
-    public static readonly float[] Chapter0PathHalfWidths = { 3.4f, 2.6f, 2.6f, 3.0f, 3.0f, 2.6f, 2.6f, 1.9f, 1.9f, 1.9f, 1.9f, 1.9f, 1.9f, 1.9f, 1.9f };
+    /// <summary>0장 밭 (가운데 · 크기 · 이랑이 가로인가) — 지도 사진(MapRender3D) · 도트 바닥(PixelGroundBaker) · 꾸밈(DressPlan)이 같이 쓴다 (2026-11-24 남해도판).
+    /// 마을 곁 길가에만 둔다 — 밭으로 가는 길은 밭 가장자리에서 멈춘다.</summary>
+    public static readonly (Vector2 c, Vector2 size, bool alongX)[] Chapter0Fields =
+    {
+        (new Vector2(-217.2f, 20.6f), new Vector2(8.9f, 19.7f), false), (new Vector2(-170.6f, -32.2f), new Vector2(10.0f, 18.0f), false),
+        (new Vector2(-86.2f, -169.0f), new Vector2(8.3f, 19.6f), false), (new Vector2(-85.5f, -194.8f), new Vector2(8.4f, 15.7f), false),
+        (new Vector2(-64.4f, 159.5f), new Vector2(18.0f, 9.8f), true), (new Vector2(177.0f, -57.0f), new Vector2(8.2f, 19.4f), false),
+        (new Vector2(157.4f, -69.5f), new Vector2(9.2f, 16.3f), false), (new Vector2(87.7f, -201.4f), new Vector2(8.6f, 17.0f), false),
+    };
+
+    /// <summary>0장 나루 (물가 자리 x · z, 바다 쪽 방향 x · z) — 지도 사진(MapRender3D.Docks)과 게임 소품이 같은 자리에 세운다.
+    /// 이 둘레 12m 는 그림 나무를 세우지 않고(잔교 · 배가 가리지 않게), 맵 표에서도 바닷가 숲 띠를 걷었다 (결정 2-166).</summary>
+    public static readonly Vector4[] Chapter0Docks =
+    {
+        new(154.92f, -240.57f, -0.174f, -0.985f), new(-61.89f, -136.74f, 0.643f, -0.766f), new(-67.28f, 145.28f, 0.174f, -0.985f),
+    };
+
+    public static bool NearDock(int chapter, Vector2 p, float r)
+    {
+        if (chapter != 0) return false;
+        foreach (Vector4 d in Chapter0Docks)
+            if ((new Vector2(d.x + d.z * 4f, d.y + d.w * 4f) - p).sqrMagnitude < r * r) return true;
+        return false;
+    }
+
+    public static (Vector2 c, Vector2 size, bool alongX)[] FieldsOf(int chapter) => chapter == 0 ? Chapter0Fields : System.Array.Empty<(Vector2, Vector2, bool)>();
+
+    public static readonly float[] Chapter0PathHalfWidths = { 3.4f, 2.8f, 2.8f, 2.8f, 2.8f, 3.1f, 2.8f, 1.69f, 2.04f, 1.83f, 2.04f, 1.78f, 1.81f, 1.68f, 2.03f, 2.03f, 1.75f, 1.87f, 1.76f, 1.71f, 1.78f, 1.79f, 1.83f, 1.85f, 1.85f, 1.85f, 1.85f, 1.75f, 2.6f, 2f, 2f, 1.8f, 1.8f, 1.8f, 1.8f, 1.8f, 1.8f, 1.8f, 1.8f, 1.5f, 1.8f, 1.8f, 1.5f, 1.5f, 1.8f, 1.5f, 1.5f, 1.5f, 1.5f, 1.8f, 1.5f, 1.5f, 1.5f, 1.5f };
 
     /// <summary>그 장의 길 (미터). 지금은 0장만.</summary>
     public static Vector2[][] Paths(int chapter) => chapter == 0 ? (smooth0 ??= AroundPlots(Smooth(Chapter0Paths), Chapter0PathHalfWidths, LockSiteTable.Plots(0))) : System.Array.Empty<Vector2[]>();
@@ -102,6 +217,11 @@ public static class PixelDress
             // 점을 밀고, 앞 점과 다른 변으로 밀렸으면 그 사이에 네모 모서리를 끼운다 (모서리를 대각선으로 가로지르지 않게)
             var list = new List<Vector2>();
             int prevRect = -1, prevSide = -1;
+            // v7 (2026-11-24 사용자 「집으로 이어지는 길이 끊겨있는 것처럼」) — 집 안(대문)에서 시작하는 집 앞 길은 그 집터의
+            //   대문 앞 통로(가운데 ±2.6m, 집 남쪽)로는 밀지 않는다. 길이 대문까지 닿고, 집 지붕 밑으로 들어간 끝은 집에 가려진다.
+            int ownRect = -1;
+            for (int ri = 0; ri < rects.Count && lines[k].Length > 0; ri++)
+                if (rects[ri].Contains(lines[k][0])) { ownRect = ri; break; }
             foreach (Vector2 q0 in lines[k])
             {
                 Vector2 q = q0;
@@ -109,6 +229,7 @@ public static class PixelDress
                 for (int ri = 0; ri < rects.Count; ri++)
                 {
                     Rect r0 = rects[ri];
+                    if (ri == ownRect && Mathf.Abs(q.x - r0.center.x) <= 2.6f && q.y < r0.center.y) continue;
                     Rect r = Rect.MinMaxRect(r0.xMin - m, r0.yMin - m - LockSiteTable.DoorClear, r0.xMax + m, r0.yMax + m);
                     if (!r.Contains(q)) continue;
                     float dl = q.x - r.xMin, dr = r.xMax - q.x, db = q.y - r.yMin, dt = r.yMax - q.y;
@@ -174,11 +295,16 @@ public static class PixelDress
     {
         float best = float.MaxValue;
         Vector2[][] paths = Paths(chapter);
+        Rect[] boxes = BoxesOf(chapter, paths);
         for (int k = 0; k < paths.Length; k++)
         {
             Vector2[] line = paths[k];
             // 넓은 길은 그만큼 가깝게 친다 — 쓰는 쪽은 모두 DressPlan.PathHalfWidth 를 기준으로 본다 (결정 2-150)
             float extra = chapter == 0 && k < Chapter0PathHalfWidths.Length ? Chapter0PathHalfWidths[k] - DressPlan.PathHalfWidth : 0f;
+            // 길을 감싼 네모까지의 거리가 이미 가장 가까운 것보다 멀면 건너뛴다 (같은 값 · 남해도판은 길이 많아 도트 바닥 굽기가 느렸다)
+            Rect bx = boxes[k];
+            float ox = Mathf.Max(0f, Mathf.Max(bx.xMin - q.x, q.x - bx.xMax)), oz = Mathf.Max(0f, Mathf.Max(bx.yMin - q.y, q.y - bx.yMax));
+            if (Mathf.Sqrt(ox * ox + oz * oz) - extra >= best) continue;
             for (int i = 1; i < line.Length; i++)
             {
                 Vector2 a = line[i - 1], ab = line[i] - a;
@@ -187,6 +313,21 @@ public static class PixelDress
             }
         }
         return best;
+    }
+
+    private static Rect[] boxes0;
+    private static Rect[] BoxesOf(int chapter, Vector2[][] paths)
+    {
+        if (chapter == 0 && boxes0 != null && boxes0.Length == paths.Length) return boxes0;
+        var r = new Rect[paths.Length];
+        for (int k = 0; k < paths.Length; k++)
+        {
+            Vector2 lo = new(float.MaxValue, float.MaxValue), hi = new(float.MinValue, float.MinValue);
+            foreach (Vector2 p in paths[k]) { lo = Vector2.Min(lo, p); hi = Vector2.Max(hi, p); }
+            r[k] = Rect.MinMaxRect(lo.x, lo.y, hi.x, hi.y);
+        }
+        if (chapter == 0) boxes0 = r;
+        return r;
     }
 
     // ── 만들기 ───────────────────────────────────────────────────
@@ -259,8 +400,69 @@ public static class PixelDress
             return;
         if (LockSiteTable.InAnySite(c.Map, new Vector2(p.x, p.z), 1.2f))
             return;   // 집(잠긴 곳 · 열린 집) 자리 · 문 앞은 비운다 (결정 2-149)
+        if (NearDock(c.Map.Chapter, new Vector2(p.x, p.z), 12f))
+            return;   // 나루 둘레는 비운다 (결정 2-166)
+        if (!SitsRight(c.Map, sprite, new Vector2(p.x, p.z)))
+            return;   // 결정 2-179 — 있어야 할 곳에만
         c.Cards.Add((sprite, p, PpmOf(sprite), c.R < 0.5f));   // scale 은 쓰지 않는다 — 크기를 흔들면 도트 굵기가 다시 제각각이 된다
         c.Taken.Add(new Vector2(p.x, p.z));
+    }
+
+    /// <summary>
+    /// 결정 2-179 (사용자 11-30 「있어야 할 곳에만」 · 화면 검증 조사) — 꾸밈 그림을 거른다.
+    ///   · 물(바다 · 냇물 · 못) 위에는 물풀(lily · reeds)만 — 바다 위에 나무가 섰다
+    ///   · 밭 이랑 안에는 아무것도 — 밭고랑에 큰 바위가 섰다
+    ///   · 0장 장승은 맵 굽기가 마을 들머리 길 양쪽에 한 쌍으로 세운다 — 꾸밈의 홀로 선 장승(옛 좌표 · 숲속)은 뺀다
+    ///   · 억새 · 마른 나무는 집 자리에서 5m 밖 — 마당 한가운데 마른 덤불이 섰다
+    /// </summary>
+    private static bool SitsRight(ChapterMap map, string sprite, Vector2 p)
+    {
+        bool waterPlant = sprite.StartsWith("lily") || sprite.StartsWith("reeds");
+        if (!waterPlant && WaterWalk.IsWet(map, p)) return false;
+        foreach (var (fc, size, _) in FieldsOf(map.Chapter))
+            if (Mathf.Abs(p.x - fc.x) < size.x * 0.5f + 0.6f && Mathf.Abs(p.y - fc.y) < size.y * 0.5f + 0.6f) return false;
+        if (map.Chapter == 0 && sprite.StartsWith(Waymark)) return false;
+        if ((sprite.StartsWith("silvergrass") || sprite.StartsWith("tree_dead")) && (LockSiteTable.InAnySite(map, p, 5f) || NearPath(map.Chapter, p, 4f))) return false;   // 길가 · 마당 앞 홀로 선 마른 덤불 (화면 검증 3차)
+        if (sprite.StartsWith("tree_") && sprite != OldTree && LockSiteTable.InAnySite(map, p, 4f)) return false;   // 마당 한가운데 소나무 (화면 검증 3차)
+        // 결정 2-180 (사용자 11-30 「나머지 소품 배치도 여전히 엉망」) — 억새 · 마른 나무는 숲 가 · 바위 · 대숲 · 물가 · 바닷가에 기대어서만.
+        // 풀밭 한가운데 마른 덤불이 점점이 흩어져 마구잡이로 보였다.
+        if ((sprite.StartsWith("silvergrass") || sprite.StartsWith("tree_dead")) && !NearCoverOrWater(map, p)) return false;
+        // 바위도 마찬가지 — 풀밭 · 마당 한가운데 홀로 놓인 둥근 바위가 남았다 (화면 검증 2차, 방앗간 앞 · 마을 가)
+        if ((sprite.StartsWith("rock_") || sprite.StartsWith("stone_")) && !NearCoverOrWater(map, p)) return false;
+        return true;
+    }
+
+    /// <summary>숲 · 바위 · 대숲 · 덤불 가장자리 3m 안, 또는 물(냇물 · 못 · 바다)에서 4m 안.</summary>
+    private static bool NearCoverOrWater(ChapterMap map, Vector2 p)
+    {
+        var p3 = new Vector3(p.x, 0f, p.y);
+        foreach (MapBlock b in map.Blocks)
+            if (b.Kind is MapBlockKind.Forest or MapBlockKind.Boundary or MapBlockKind.Rock or MapBlockKind.Bamboo or MapBlockKind.Bush && b.Contains(p3, 3f)) return true;
+        for (int a = 0; a < 8; a++)
+        {
+            float r = a * Mathf.PI / 4f;
+            if (WaterWalk.IsWet(map, p + new Vector2(Mathf.Cos(r), Mathf.Sin(r)) * 4f)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>길 가장자리에서 gap m 안인가 (길 반폭 + gap).</summary>
+    private static bool NearPath(int chapter, Vector2 p, float gap)
+    {
+        Vector2[][] roads = Paths(chapter);
+        for (int k = 0; k < roads.Length; k++)
+        {
+            float r = (chapter == 0 && k < Chapter0PathHalfWidths.Length ? Chapter0PathHalfWidths[k] : DressPlan.PathHalfWidth) + gap, r2 = r * r;
+            Vector2[] line = roads[k];
+            for (int i = 1; i < line.Length; i++)
+            {
+                Vector2 a = line[i - 1], ab = line[i] - a;
+                if (p.x < Mathf.Min(a.x, a.x + ab.x) - r || p.x > Mathf.Max(a.x, a.x + ab.x) + r || p.y < Mathf.Min(a.y, a.y + ab.y) - r || p.y > Mathf.Max(a.y, a.y + ab.y) + r) continue;
+                float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / Mathf.Max(1e-6f, ab.sqrMagnitude));
+                if ((a + ab * t - p).sqrMagnitude <= r2) return true;
+            }
+        }
+        return false;
     }
 
     private static bool Free(Ctx c, Vector2 p, float gap)
@@ -297,6 +499,9 @@ public static class PixelDress
                 Edge(c, b, 3.0f, 0.6f, p =>
                 {
                     if (PathDistance(c.Map.Chapter, new Vector2(p.x, p.z)) < 3.5f) return;
+                    // 겹친 물 네모(저수지)의 테가 다른 네모 안이면 물 한가운데다 — 갈대를 세우지 않는다 (2026-11-26)
+                    c.Map.WaterDistance(new Vector2(p.x, p.z), out bool inWater);
+                    if (inWater) return;
                     if (c.R < 0.3f) Group(c, p, 0.8f, c.Rnd.Next(2, 4), Bank);
                 });
                 break;
@@ -558,23 +763,23 @@ public static class PixelDress
                 var q = new Vector2(x + c.Range(-0.8f, 0.8f), z + c.Range(-0.8f, 0.8f));
                 var p = new Vector3(q.x, 0f, q.y);
                 float dens = Mathf.PerlinNoise(q.x * 0.028f + 31f, q.y * 0.028f + 7f) * 0.7f + Mathf.PerlinNoise(q.x * 0.09f + 3f, q.y * 0.09f + 57f) * 0.3f;
-                // 【제로존처럼】 (결정 2-150) 길 · 마을에서 멀어질수록 숲이 짙어진다 — 길이 숲을 가르고 지나가는 모습. 12m 밖부터 차오른다
-                dens += Mathf.Clamp01((PathDistance(map.Chapter, q) - 12f) / 14f) * 0.35f;
+                // 【들은 트인다】 (2026-11-24 사용자 「못가게 막아둔 곳이 너무 많고」) — 예전(결정 2-150)엔 길에서 멀수록 숲이 짙어져
+                // 큰 판에서는 길 사이가 다 숲이 됐다. 이제 들 한가운데도 트이고, 나무는 노이즈가 높은 곳에만 낱그루 · 작은 무리로.
                 // 길 · 공터 · 물 · 자리 곁은 숲이 물러난다 (거리만큼 짙기를 깎는다)
                 float road = PathDistance(map.Chapter, q), clear = DressPlan.ClearingDistance(map, q, out _), wet = DressPlan.WaterDistance(map, q, out _);
                 dens -= Mathf.Clamp01((6f - road) / 6f) * 0.45f + Mathf.Clamp01((5f - clear) / 5f) * 0.45f + Mathf.Clamp01((3f - wet) / 3f) * 0.4f;
                 if (road < DressPlan.PathHalfWidth + 0.8f || clear < 0.5f || wet < 1f || map.IsBlocked(p, 0.6f) || Near(map, p, 1.2f) || NearAnchor(map, p, 4f))
                     continue;
 
-                if (dens > 0.62f)
+                if (dens > 0.80f)   // 나무 자리는 맵 표(산자락 숲 · 냇가 줄 · 마을 숲 · 낱그루)가 정한다 — 노이즈 나무는 아주 드물게만
                 {
-                    if (!Free(c, q, 1.25f)) continue;
+                    if (!Free(c, q, 1.25f) || c.R < 0.5f) continue;
                     bool spooky = Mathf.PerlinNoise(q.x * 0.05f + 90f, q.y * 0.05f + 12f) > 0.68f;
                     Add(c, spooky && c.R < 0.5f ? c.Pick(SpookyTrees) : c.Pick(ForestTrees), p);
                 }
-                else if (dens > 0.55f)
+                else if (dens > 0.60f)
                 {
-                    if (c.R < 0.55f && Free(c, q, 0.9f))
+                    if (c.R < 0.45f && Free(c, q, 0.9f))
                         Add(c, c.R < 0.75f ? c.Pick(Under) : "silvergrass", p);
                 }
                 else if (dens > 0.47f)

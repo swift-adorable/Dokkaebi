@@ -863,6 +863,8 @@ public static class PlaytestActions
     /// 【검증용】 재료를 주고 건물 다섯을 전부 지어 정해진 자리에 놓는다.
     /// 화면을 누르지 않고 「짓기 → 배치 → 상점 열기」 길을 한 번에 지나가 본다.
     /// </summary>
+    private static BuildingPose Home(string id) => BunkerLayout.TryDefaultPose(id, out BuildingPose p) ? p : default;
+
     public static string BuildAllForTest()
     {
         if (!SceneFlow.InBunker)
@@ -872,13 +874,12 @@ public static class PlaytestActions
 
         var spots = new System.Collections.Generic.Dictionary<string, BuildingPose>
         {
-            // 방 40 × 26 · 건물 자리 4.5~5.5 × 4.5 — 앞 건물 그림(키 5~6m)이 뒤 건물 기단을 가리지 않게
-            // 앞줄(아래)과 뒷줄(위)을 크게 띄운다: 아래 줄 작업대 · 대장간 · 잡화 가게, 위 줄 장부방 · 약탕간
-            [BuildingTable.Workbench]    = new BuildingPose(-15.5f, -8.5f, 0),
-            [BuildingTable.Smithy]       = new BuildingPose(-7.5f, -8.5f, 0),
-            [BuildingTable.GeneralStore] = new BuildingPose(13.5f, -8.5f, 0),
+            // 고목 뿌리 굴의 기본 자리 그대로 (2026-11-24 · BunkerLayout.TryDefaultPose)
+            [BuildingTable.Workbench]    = Home(BuildingTable.Workbench),
+            [BuildingTable.Smithy]       = Home(BuildingTable.Smithy),
+            [BuildingTable.GeneralStore] = Home(BuildingTable.GeneralStore),
             [BuildingTable.Apothecary]   = BunkerLayout.ApothecaryPose,
-            [BuildingTable.LedgerRoom]   = new BuildingPose(-16f, 6.5f, 0),
+            [BuildingTable.LedgerRoom]   = Home(BuildingTable.LedgerRoom),
         };
 
         var log = new System.Text.StringBuilder();

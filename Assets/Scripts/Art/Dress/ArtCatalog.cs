@@ -9,6 +9,11 @@ public static class ArtCatalog
 {
     /// <summary>정사영 카메라 반높이(m) — 화면 세로에 약 19m가 보인다.</summary>
     public const float OrthoSize = 9.5f;
+    /// <summary>
+    /// 게임 카메라를 직교(정사영)로 (결정 2-171 · 2026-11-26 사용자 「우선 2D로 진행할게」) — 도트 그림 · 3D 를 구운 판이 화면 어디서나 같은 각도로 맞는다.
+    /// v8(시점 C · 2-152)의 원근은 화면 아래 · 위에서 건물 각도가 달라 구운 판과 어긋났다. 내려다보는 각 · 돌림(Pitch · Yaw)은 그대로.
+    /// </summary>
+    public const bool Orthographic = true;
     /// <summary>맵 밖으로 바닥 · 숲을 더 까는 폭(m).</summary>
     public const float Margin = 18f;
     /// <summary>합치는 칸(m).</summary>

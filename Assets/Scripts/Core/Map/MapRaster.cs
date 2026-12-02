@@ -40,10 +40,67 @@ public static class MapRaster
     public static int WidthOf(ChapterMap map, int ppm = MapTable.PixelsPerMeter) => Mathf.Max(1, Mathf.RoundToInt(map.HalfSize.x * 2f * ppm));
     public static int HeightOf(ChapterMap map, int ppm = MapTable.PixelsPerMeter) => Mathf.Max(1, Mathf.RoundToInt(map.HalfSize.y * 2f * ppm));
 
+    // ── 구역 격자 (결정 2-175 · 사용자 「소굴 → 0장 로딩이 너무 길어」) ──
+    //   화소마다 ZoneAt(섬 윤곽 다각형)을 묻는 것이 지도 그리기의 거의 전부였다(0장 1088×1240 · 에디터 1.4초 · 폰 3초 남짓).
+    //   장 표는 판 동안 바뀌지 않으니 (장, 화소 밀도)마다 한 번만 계산해 두고, 소굴에 있는 동안 뒤에서 미리 만든다(Prewarm).
+    private sealed class Grid { public string[] Zones; public bool[] Stream; }
+    private static readonly System.Collections.Generic.Dictionary<(ChapterMap, int), System.Threading.Tasks.Task<Grid>> zoneGrids = new();
+
+    /// <summary>화소마다의 구역 이름 (없으면 null) — 한 번 계산해 둔다. 계산 중이면 끝날 때까지 기다린다.</summary>
+    public static string[] ZoneGrid(ChapterMap map, int ppm = MapTable.PixelsPerMeter) => GridOf(map, ppm).Zones;
+
+    /// <summary>뒤에서 미리 만든다 (소굴에 들어왔을 때).</summary>
+    public static void Prewarm(ChapterMap map, int ppm = MapTable.PixelsPerMeter) { if (map != null) GridTask(map, ppm); }
+
+    private static Grid GridOf(ChapterMap map, int ppm) => GridTask(map, ppm).Result;
+
+    private static System.Threading.Tasks.Task<Grid> GridTask(ChapterMap map, int ppm)
+    {
+        lock (zoneGrids)
+        {
+            if (!zoneGrids.TryGetValue((map, ppm), out var t))
+            {
+                int w = WidthOf(map, ppm), h = HeightOf(map, ppm);
+                t = System.Threading.Tasks.Task.Run(() =>
+                {
+                    var g = new Grid { Zones = new string[w * h], Stream = new bool[w * h] };
+                    for (int y = 0; y < h; y++)
+                    for (int x = 0; x < w; x++)
+                        g.Zones[y * w + x] = map.ZoneAt(WorldOf(map, x, y, ppm));
+                    // 굽이치는 냇물(결정 2-159) — 거리 재기가 비싸 함께 미리
+                    foreach (MapStream s in map.Streams)
+                    {
+                        Rect r = s.Bounds;
+                        int x0 = Mathf.Max(0, Mathf.FloorToInt((r.xMin + map.HalfSize.x) * ppm)), x1 = Mathf.Min(w - 1, Mathf.CeilToInt((r.xMax + map.HalfSize.x) * ppm));
+                        int y0 = Mathf.Max(0, Mathf.FloorToInt((r.yMin + map.HalfSize.y) * ppm)), y1 = Mathf.Min(h - 1, Mathf.CeilToInt((r.yMax + map.HalfSize.y) * ppm));
+                        for (int y = y0; y <= y1; y++)
+                        for (int x = x0; x <= x1; x++)
+                        {
+                            Vector3 p = WorldOf(map, x, y, ppm);
+                            if (s.SignedDistance(new Vector2(p.x, p.z)) <= 0f) g.Stream[y * w + x] = true;
+                        }
+                    }
+                    return g;
+                });
+                zoneGrids[(map, ppm)] = t;
+            }
+            return t;
+        }
+    }
+
+    /// <summary>구역 이름 → 열림을 한 번씩만 물어 기억한다 (null 구역은 묻지 않는다).</summary>
+    private static Func<string, bool> Memo(Func<string, bool> isOpen)
+    {
+        if (isOpen == null) return null;
+        var seen = new System.Collections.Generic.Dictionary<string, bool>();
+        return z => z == null ? isOpen(z) : (seen.TryGetValue(z, out bool v) ? v : seen[z] = isOpen(z));
+    }
+
     /// <summary>그린다. isOpen이 null이면 다 열린 것으로 본다.</summary>
     public static Color32[] Render(ChapterMap map, Func<string, bool> isOpen, int pixelsPerMeter = MapTable.PixelsPerMeter,
                                    bool parchment = false)
     {
+        isOpen = Memo(isOpen);   // 구역 열림은 구역마다 한 번만 묻는다 — 화소마다 물어 0장 지도 그리기가 1.3초였다 (결정 2-175)
         Color32 ground = parchment ? ParchmentGround : Ground;
         Color32 outside = parchment ? ParchmentOutside : OutOfZone;
         Func<MapBlockKind, Color32> colorOf = parchment ? ParchmentColorOf : ColorOf;
@@ -51,15 +108,11 @@ public static class MapRaster
         int w = WidthOf(map, pixelsPerMeter), h = HeightOf(map, pixelsPerMeter);
         var pixels = new Color32[w * h];
         float ppm = pixelsPerMeter;
+        string[] grid = ZoneGrid(map, pixelsPerMeter);
 
         // 바닥 — 구역 땅이면 바닥, 아니면 끊긴 밤길(어둡게). 닫힌 구역은 어둡게.
-        for (int y = 0; y < h; y++)
-        for (int x = 0; x < w; x++)
-        {
-            Vector3 p = WorldOf(map, x, y, pixelsPerMeter);
-            string zone = map.ZoneAt(p);
-            pixels[y * w + x] = zone == null ? outside : Shade(ground, zone, isOpen);
-        }
+        for (int i = 0; i < pixels.Length; i++)
+            pixels[i] = grid[i] == null ? outside : Shade(ground, grid[i], isOpen);
 
         // 덩어리 — 낮은 것(꽃밭 · 냇물)을 먼저, 키 큰 것을 나중에.
         foreach (bool solidPass in new[] { false, true })
@@ -71,9 +124,13 @@ public static class MapRaster
 
                 Fill(map, pixels, w, h, b.Center, b.Size.x, b.Size.z, colorOf(b.Kind), isOpen, ppm);
             }
-            if (!solidPass)   // 굽이치는 냇물 (결정 2-159) — 낮은 것과 함께
-                foreach (MapStream s in map.Streams)
-                    FillStream(map, pixels, w, h, s, colorOf(MapBlockKind.Water), isOpen, ppm);
+            if (!solidPass)   // 굽이치는 냇물 (결정 2-159) — 낮은 것과 함께 · 미리 잰 냇물 격자로
+            {
+                Grid g = GridOf(map, pixelsPerMeter);
+                Color32 water = colorOf(MapBlockKind.Water);
+                for (int i = 0; i < pixels.Length; i++)
+                    if (g.Stream[i]) pixels[i] = g.Zones[i] == null ? water : Shade(water, g.Zones[i], isOpen);
+            }
         }
 
         // 아직 닫힌 금줄 — 밝은 줄.
@@ -91,17 +148,15 @@ public static class MapRaster
     /// </summary>
     public static Color32[] ClosedOverlay(ChapterMap map, Func<string, bool> isOpen, int pixelsPerMeter)
     {
+        isOpen = Memo(isOpen);
         int w = WidthOf(map, pixelsPerMeter), h = HeightOf(map, pixelsPerMeter);
         var pixels = new Color32[w * h];
         var clear = new Color32(0, 0, 0, 0);
         var closed = new Color32(0, 0, 0, (byte)Mathf.RoundToInt((1f - ClosedDim) * 255f));
 
-        for (int y = 0; y < h; y++)
-        for (int x = 0; x < w; x++)
-        {
-            string zone = map.ZoneAt(WorldOf(map, x, y, pixelsPerMeter));
-            pixels[y * w + x] = zone != null && isOpen != null && !isOpen(zone) ? closed : clear;
-        }
+        string[] grid = ZoneGrid(map, pixelsPerMeter);
+        for (int i = 0; i < pixels.Length; i++)
+            pixels[i] = grid[i] != null && isOpen != null && !isOpen(grid[i]) ? closed : clear;
 
         foreach (MapGate g in map.Gates)
             if (isOpen != null && !isOpen(g.ZoneId))
@@ -131,25 +186,11 @@ public static class MapRaster
         int y0 = Mathf.Max(0, Mathf.FloorToInt((center.y - sz * 0.5f + map.HalfSize.y) * ppm));
         int y1 = Mathf.Min(h - 1, Mathf.CeilToInt((center.y + sz * 0.5f + map.HalfSize.y) * ppm) - 1);
 
+        string[] grid = isOpen != null ? ZoneGrid(map, Mathf.RoundToInt(ppm)) : null;
         for (int y = y0; y <= y1; y++)
         for (int x = x0; x <= x1; x++)
         {
-            string zone = isOpen != null ? map.ZoneAt(WorldOf(map, x, y, Mathf.RoundToInt(ppm))) : null;
-            pixels[y * w + x] = zone == null ? color : Shade(color, zone, isOpen);
-        }
-    }
-
-    private static void FillStream(ChapterMap map, Color32[] pixels, int w, int h, MapStream s, Color32 color, Func<string, bool> isOpen, float ppm)
-    {
-        Rect r = s.Bounds;
-        int x0 = Mathf.Max(0, Mathf.FloorToInt((r.xMin + map.HalfSize.x) * ppm)), x1 = Mathf.Min(w - 1, Mathf.CeilToInt((r.xMax + map.HalfSize.x) * ppm));
-        int y0 = Mathf.Max(0, Mathf.FloorToInt((r.yMin + map.HalfSize.y) * ppm)), y1 = Mathf.Min(h - 1, Mathf.CeilToInt((r.yMax + map.HalfSize.y) * ppm));
-        for (int y = y0; y <= y1; y++)
-        for (int x = x0; x <= x1; x++)
-        {
-            Vector3 p = WorldOf(map, x, y, Mathf.RoundToInt(ppm));
-            if (s.SignedDistance(new Vector2(p.x, p.z)) > 0f) continue;
-            string zone = isOpen != null ? map.ZoneAt(p) : null;
+            string zone = grid != null ? grid[y * w + x] : null;
             pixels[y * w + x] = zone == null ? color : Shade(color, zone, isOpen);
         }
     }

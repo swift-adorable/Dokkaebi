@@ -83,10 +83,14 @@ public class PlayerMovement : MonoBehaviour
         float speed = EffectiveSpeed;
 
         // 높이는 묶여 있다(Awake) — 위아래 속도는 늘 0.
-        rb.linearVelocity = new Vector3(
-            direction.x * speed,
-            0f,
-            direction.z * speed);
+        rb.linearVelocity = LandStep(rb.position, new Vector3(direction.x * speed, 0f, direction.z * speed));
+    }
+
+    /// <summary>물가 걸음 (결정 2-179) — 물로 들어가는 속도를 걸러 물가를 따라 미끄러지게. 다리 · 징검돌 · 잔교 위는 그대로. 장 맵이 없으면(소굴) 그대로.</summary>
+    public static Vector3 LandStep(Vector3 pos, Vector3 velocity)
+    {
+        ZoneMap zm = ZoneMap.Current;
+        return zm != null ? WaterWalk.Filter(zm.Map, pos, velocity) : velocity;
     }
 
     /// <summary>수평 속도를 즉시 0으로 만든다.</summary>

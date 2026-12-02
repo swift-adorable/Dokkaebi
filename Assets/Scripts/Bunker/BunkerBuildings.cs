@@ -34,15 +34,21 @@ public class BunkerBuildings : MonoBehaviour
     private void OnEnable()
     {
         instance = this;
+        BunkerHollowRoom.Ensure();   // 고목 뿌리 굴 — 벽 · 고정 자리 · 옛 건물 자리를 굴 모양에 맞춘다 (2026-11-24)
         BuildingManager.OnChanged += Rebuild;
         BunkerFloor.Ensure();
         BunkerMood.Apply();
+        BunkerHollowMesh.Ensure();         // 3D 고목 밑동 · 뿌리 기둥 · 뿌리벽 · 등잔 · 화로 · 멍석 · 궤 · 사다리 · 상 (2026-11-24)
+        BunkerHollowMesh.HideMarkerBoxes();
         BunkerProps.Ensure();
         EnsureSpring();
         Rebuild();
     }
 
     private GameObject spring;
+
+    /// <summary>플레이어를 굴 스폰 자리로 — Start 에서 해야 카메라가 Awake 에서 잰 간격이 지켜진다.</summary>
+    private void Start() => BunkerHollowRoom.PlacePlayer();
 
     /// <summary>
     /// 고목 뿌리 샘 (결정 2-73). 짓는 것이 아니라 처음부터 있다 — 씬 생성기를 다시 돌리지 않도록 여기서 세운다.
@@ -66,7 +72,7 @@ public class BunkerBuildings : MonoBehaviour
 
         BunkerFloor.SyncSpring();   // 바닥에 샘물을 그렸으면 임시 원판은 숨긴다
         AddLabel(spring.transform, SpringTable.Name);
-        spring.AddComponent<BunkerStation>().Setup(BunkerStation.Kind.Spring, 1.8f);
+        spring.AddComponent<BunkerStation>().Setup(BunkerStation.Kind.Spring, 2.8f);   // 굴 샘은 옆으로 긴 웅덩이(2.7 × 1.8m) — 둑에서 닿게
     }
 
     private void OnDisable()
@@ -81,6 +87,7 @@ public class BunkerBuildings : MonoBehaviour
 
     private void Rebuild()
     {
+        BunkerHollowRoom.FixPlacedBuildings();   // 예전 세이브의 건물 자리를 굴 모양에 맞춘다 (세이브를 읽은 뒤에도 여기로 온다)
         foreach (GameObject go in spawned)
         {
             if (go != null)
@@ -170,8 +177,18 @@ public class BunkerBuildings : MonoBehaviour
             pot.AddComponent<BunkerStation>().Setup(BunkerStation.Kind.Brewing, 1.4f);
         }
 
-        // 도트 한옥 그림이 있으면 상자 대신 그림판을 세운다 (부딪힘 · 자리는 그대로).
-        BuildingSprite.TryAttach(root.transform, definition);
+        // 3D 작은 한옥 (2026-11-24 · 「기존에 만들었던것도 3D로」) — 상자 겉모습 대신. 부딪힘 · 자리 · 상호작용은 그대로.
+        float roofTop = BunkerHanok.Build(root.transform, definition);
+        Vector3 front = root.transform.position + root.transform.rotation * Vector3.back * (definition.Depth * 0.5f);
+        BunkerMood.Lamp(root.transform, "Shop", front + new Vector3(0f, 1.6f, -1f), BunkerMood.Fire, 6f, 6f);   // 소굴은 어두워 가게 앞에 등불 하나
+        foreach (TextMesh label in root.GetComponentsInChildren<TextMesh>())
+        {
+            Transform t = label.transform;
+            bool main = t.parent != null && t.parent.name == "Station";
+            t.position = main
+                ? new Vector3(root.transform.position.x, roofTop + 1.0f, root.transform.position.z)   // 지붕 위에 떠서 — 기와를 덮지 않게
+                : new Vector3(t.position.x, 0.5f, front.z - 0.5f);
+        }
 
         return root;
     }
@@ -243,6 +260,16 @@ public class BunkerBuildings : MonoBehaviour
             BuildingManager.Place(definition.Id, fixedPose);
             SaveManager.Commit("건설");
             StoryDialogueUI.ShowBanner($"「{definition.Name}」 — 샘 곁에 놓았습니다.", 2f);
+            return;
+        }
+
+        // 굴 둘레 기본 자리가 비어 있으면 바로 놓는다 (2026-11-24). 막혔을 때만 아래 배치 모드로 직접 고른다.
+        if (BunkerLayout.TryDefaultPose(definition.Id, out BuildingPose home)
+            && BunkerLayout.CanPlace(BunkerLayout.Footprint(definition, home), BunkerHollowRoom.Occupied(definition.Id)))
+        {
+            BuildingManager.Place(definition.Id, home);
+            SaveManager.Commit("건설");
+            StoryDialogueUI.ShowBanner($"「{definition.Name}」 — 제자리에 놓았습니다.", 2f);
             return;
         }
 
@@ -346,6 +373,8 @@ public class BunkerBuildings : MonoBehaviour
         yield return BunkerLayout.FixedRect(BunkerLayout.DeparturePosition);
         yield return BunkerLayout.FixedRect(BunkerLayout.BlueprintPosition);
         yield return BunkerLayout.FixedRect(BunkerLayout.SpringPosition);
+        yield return BunkerLayout.FixedRect(BunkerLayout.HearthPosition);   // 스폰 서쪽 화로 · 멍석 (A-d)
+        yield return BunkerLayout.MatRect;
 
         // 샘 곁 약탕간 자리는 비워 둔다 (결정 2-104).
         BuildingDefinition apothecary = BuildingTable.Find(BuildingTable.Apothecary);

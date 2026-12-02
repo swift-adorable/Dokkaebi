@@ -10,8 +10,7 @@ using UnityEngine;
 /// </summary>
 public class BunkerScenery : MonoBehaviour
 {
-    private static readonly Vector3 BroomAt = new(-2.6f, 0f, 5.6f);
-    private static readonly Vector3 GateAt = new(0f, 0f, BunkerLayout.RoomDepth * 0.5f - 0.5f);   // 북쪽 벽 바로 앞
+    private static readonly Vector3 BroomAt = BunkerLayout.BroomPosition;   // 고목 뿌리 사이 (고목 뿌리 굴, 2026-11-24)
 
     private static readonly (string tablet, Color color)[] Tablets =
     {
@@ -21,7 +20,7 @@ public class BunkerScenery : MonoBehaviour
 
     private static readonly (string id, Color color, float height, float girth, Vector3 fallback)[] Merchants =
     {
-        (StoryTable.Elder,    new Color(0.55f, 0.5f, 0.4f),  1.2f, 0.7f, new Vector3(-1.6f, 0f, 3.2f)),
+        (StoryTable.Elder,    new Color(0.55f, 0.5f, 0.4f),  1.2f, 0.7f, BunkerLayout.ElderPosition),   // 고목에 기댄다
         (StoryTable.Chambong, new Color(0.4f, 0.55f, 0.6f),  1.1f, 0.65f, new Vector3(5f, 0f, 3.6f)),
         (StoryTable.Debtor,   new Color(0.45f, 0.35f, 0.3f), 1.6f, 1.1f, new Vector3(1.8f, 0f, 3.2f)),
         (StoryTable.Gildal,   new Color(0.75f, 0.5f, 0.25f), 1.3f, 0.6f, new Vector3(-4.5f, 0f, 3.6f))
@@ -71,19 +70,20 @@ public class BunkerScenery : MonoBehaviour
         }
     }
 
+    private Transform gateRoot;
+
     private void BuildGate()
     {
-        var root = new GameObject("Scenery_StoneGate").transform;
-        root.position = GateAt;
-
-        gateSlab = SceneryKit.Shape(PrimitiveType.Cube, root, new Vector3(0f, 1.2f, 0f), new Vector3(2.4f, 2.4f, 0.3f),
-            new Color(0.42f, 0.42f, 0.4f), 1f, "Slab");
-
-        for (int i = 0; i < 4; i++)
+        // 돌문 (2026-11-25 · 3D, 결정 2-167 ⑨) — 고목 밑동을 파고 앉은 새긴 돌문. 1.3배 · 밝은 문틀 · 새긴 판 · 사신패 홈 넷 + 석등 둘(등 창은 빛 받지 않는 재질 · 바닥에 불빛을 구웠다).
+        gateRoot = new GameObject("Scenery_StoneGate").transform;
+        gateRoot.position = BunkerDressPlan.GateVisual;
+        gateSlab = BunkerHollowMesh.StoneGate(gateRoot);
+        foreach (Vector2 l in BunkerDressPlan.GateLanterns)
         {
-            float x = -0.75f + i * 0.5f;
-            SceneryKit.Shape(PrimitiveType.Cube, root, new Vector3(x, 1.2f, -0.17f), new Vector3(0.32f, 0.45f, 0.05f),
-                new Color(0.12f, 0.12f, 0.12f), 1f, $"Groove{i}");
+            var lantern = new GameObject("Scenery_StoneLantern").transform;
+            lantern.SetParent(gateRoot, true);
+            lantern.position = new Vector3(l.x, 0f, l.y);
+            BunkerHollowMesh.StoneLantern(lantern);
         }
     }
 
@@ -99,18 +99,46 @@ public class BunkerScenery : MonoBehaviour
             if (has && !shown)
             {
                 while (tabletObjects.Count <= i) tabletObjects.Add(null);
-                tabletObjects[i] = SceneryKit.Shape(PrimitiveType.Cube, null,
-                    GateAt + new Vector3(-0.75f + i * 0.5f, 1.2f, -0.2f), new Vector3(0.28f, 0.4f, 0.06f),
-                    Tablets[i].color, 1f, $"Tablet_{Tablets[i].tablet}");
+                // 홈에 들어앉은 새긴 돌패 — 차분한 빛깔 + 작은 무늬 (2026-11-25 · 원색 네모 대신)
+                tabletObjects[i] = gateSlab != null ? BunkerHollowMesh.TabletPlaque(gateSlab.transform, i) : null;
+                if (tabletObjects[i] != null) tabletObjects[i].name = $"Tablet_{Tablets[i].tablet}";
             }
         }
 
         // 돌문이 열렸다(본문 864) — 5장에 들어간 뒤로는 판이 내려앉아 길이 보인다.
         if (gateSlab != null && p.HasSeen(StoryTable.EnterEvent("5-1")))
         {
-            gateSlab.transform.localPosition = new Vector3(0f, -0.9f, 0f);
-            SceneryKit.Tint(gateSlab, new Color(0.2f, 0.2f, 0.2f));
+            gateSlab.transform.localPosition = new Vector3(0f, -3.4f, 0.05f);   // 문판이 땅으로 내려앉아 길이 보인다
         }
+    }
+
+    private static readonly Dictionary<string, Texture2D> merchantTex = new();
+
+    /// <summary>상인 그림판 — 캐릭터와 같은 도트 밀도(1m = 23.5칸), 카메라 쪽으로 눕힌다.</summary>
+    private static GameObject MerchantCard(string id, Vector3 at)
+    {
+        string file = id == StoryTable.Elder ? "merchant_elder" : id == StoryTable.Chambong ? "merchant_chambong"
+            : id == StoryTable.Debtor ? "merchant_debtor" : id == StoryTable.Gildal ? "merchant_gildal" : null;
+        if (file == null) return null;
+        if (!merchantTex.TryGetValue(file, out Texture2D tex) || tex == null)
+        {
+            tex = Resources.Load<Texture2D>($"Bunker/{file}");
+            if (tex == null) return null;
+            tex.filterMode = FilterMode.Point;
+            merchantTex[file] = tex;
+        }
+        var card = new GameObject($"MerchantCard_{id}");
+        card.transform.SetPositionAndRotation(at, ArtCatalog.CardTilt);
+        card.transform.localScale = new Vector3(tex.width / BuildingSprite.PixelsPerMeter, tex.height / BuildingSprite.PixelsPerMeter, 1f);
+        card.AddComponent<MeshFilter>().sharedMesh = BuildingSprite.Quad();
+        var r = card.AddComponent<MeshRenderer>();
+        r.sharedMaterial = BuildingSprite.Material();
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+        var block = new MaterialPropertyBlock();
+        block.SetTexture("_BaseMap", tex);
+        block.SetTexture("_MainTex", tex);
+        r.SetPropertyBlock(block);
+        return card;
     }
 
     private void RefreshMerchants(StoryProgress p)
@@ -132,21 +160,24 @@ public class BunkerScenery : MonoBehaviour
             if (def != null && !string.IsNullOrEmpty(def.BuildingId)
                 && BuildingManager.State.TryGetPose(def.BuildingId, out BuildingPose pose))
             {
-                // 가게 앞 — 건물 자리 앞쪽 가장자리에서 0.6m 앞에 선다.
+                // 가게 앞마당 — 살림 옆 앞기둥 앞에 선다(가운데 살림을 가리지 않게, 2026-11-25).
                 BuildingDefinition building = BuildingTable.Find(def.BuildingId);
-                float front = building != null ? building.Depth * 0.5f + 0.6f : 1.4f;
-                at = new Vector3(pose.X, 0f, pose.Z - front);
+                Vector3 local = building != null ? BunkerHanok.MerchantSpot(building) : new Vector3(0f, 0f, -1.4f);
+                at = new Vector3(pose.X, 0f, pose.Z) + Quaternion.Euler(0f, pose.Turns * 90f, 0f) * local;
             }
 
             if (existing == null)
             {
-                existing = SceneryKit.Shape(PrimitiveType.Capsule, null, at + new Vector3(0f, m.height, 0f),
-                    new Vector3(m.girth, m.height, m.girth), m.color, 1f, $"Merchant_{m.id}");
+                // 상인 그림 (2026-11-24 · PixelLab, Resources/Bunker/merchant_*) — 없으면 예전 단색 도형
+                existing = MerchantCard(m.id, at);
+                if (existing == null)
+                    existing = SceneryKit.Shape(PrimitiveType.Capsule, null, at + new Vector3(0f, m.height, 0f),
+                        new Vector3(m.girth, m.height, m.girth), m.color, 1f, $"Merchant_{m.id}");
                 merchantObjects[m.id] = existing;
             }
             else
             {
-                existing.transform.position = at + new Vector3(0f, m.height, 0f);
+                existing.transform.position = existing.name.StartsWith("MerchantCard_") ? at : at + new Vector3(0f, m.height, 0f);
             }
         }
     }

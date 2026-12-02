@@ -157,7 +157,7 @@ public static class BuildingSprite
     }
 
     /// <summary>아래 가운데가 원점인 1×1 판. 앞이 -z(카메라 쪽).</summary>
-    internal static Mesh Quad()
+    public static Mesh Quad()
     {
         if (quad != null)
             return quad;
@@ -189,7 +189,7 @@ public static class BuildingSprite
     /// 캐릭터 판과 같은 재질(빛 받음 · 알파 잘라내기 · 양면) — 아트 꾸러미의 나무 판 재질을 복사한다.
     /// 깊이를 써서 캐릭터와 앞뒤가 맞고, 밤 · 날씨 빛도 캐릭터와 똑같이 받는다. 꾸러미가 없으면 URP Lit에 같은 설정.
     /// </summary>
-    internal static Material Material()
+    public static Material Material()
     {
         if (material != null)
             return material;

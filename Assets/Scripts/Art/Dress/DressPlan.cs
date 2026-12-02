@@ -49,9 +49,17 @@ public static class DressPlan
             return found;
 
         var list = new List<Clearing>();
+        Vector2[][] lines = PixelDress.Paths(map.Chapter);
         foreach (MapAnchor a in map.Anchors)
         {
             var c = new Vector2(a.Position.x, a.Position.z);
+            // v5 (2026-11-24 사용자 「길 중간에 동그랗게 배치한 부분들은 좀 더 작게」) — 길 위 · 길 곁 5m 안의 자리는 둥근 공터 대신
+            //   살짝 넓어진 길목만. 길에서 떨어진 자리(산기슭 공터 · 길 끝)는 그대로.
+            if (a.Kind is MapAnchorKind.Start or MapAnchorKind.Extraction or MapAnchorKind.Pickup or MapAnchorKind.Piece or MapAnchorKind.Bundle or MapAnchorKind.SecretExit && (map.Chapter == 0 || NearPath(lines, c, 5f)))   // 0장 v6: 길 밖 자리도 둥근 공터 없이
+            {
+                list.Add(new Clearing(c, 2.6f));
+                continue;
+            }
             switch (a.Kind)
             {
                 case MapAnchorKind.Start: list.Add(new Clearing(c, 6f)); break;
@@ -67,7 +75,7 @@ public static class DressPlan
 
         // 길 갈림 — 세 갈래 이상이 만나는 점.
         foreach (Vector2 j in Junctions(PixelDress.Paths(map.Chapter)))
-            list.Add(new Clearing(j, 4f));   // 갈림 공터 — 길이 많아져(결정 2-150) 작게
+            list.Add(new Clearing(j, 2.2f));   // 갈림 — 둥근 흙 덩이가 아니라 살짝 넓어진 Y · T 자 이음 (2026-11-24 사용자 「억지로 길을 놓은 곳 … 자연스럽게」)
 
         // 막힌 덩어리 안에 박힌 공터는 버린다(보스 자리 등이 대숲 안이면 안 된다 — 표가 정한 자리라 대개 비어 있다).
         list.RemoveAll(c => map.IsBlocked(new Vector3(c.Center.x, 0f, c.Center.y), 0.5f));
@@ -76,6 +84,28 @@ public static class DressPlan
     }
 
     public static void ClearCache() => cache.Clear();
+
+    /// <summary>밭(PixelDress.FieldsOf) 이나 논(MapBlockKind.Paddy) 안인가 — pad 만큼 둘레까지.</summary>
+    public static bool InFarm(ChapterMap map, Vector2 p, float pad = 0f)
+    {
+        foreach (var (c, size, _) in PixelDress.FieldsOf(map.Chapter))
+            if (Mathf.Abs(p.x - c.x) <= size.x * 0.5f + pad && Mathf.Abs(p.y - c.y) <= size.y * 0.5f + pad) return true;
+        foreach (MapBlock b in map.Blocks)
+            if (b.Kind == MapBlockKind.Paddy && Mathf.Abs(p.x - b.Center.x) <= b.Size.x * 0.5f + pad && Mathf.Abs(p.y - b.Center.y) <= b.Size.z * 0.5f + pad) return true;
+        return false;
+    }
+
+    private static bool NearPath(Vector2[][] lines, Vector2 p, float d)
+    {
+        foreach (Vector2[] line in lines)
+            for (int i = 1; i < line.Length; i++)
+            {
+                Vector2 a = line[i - 1], ab = line[i] - a;
+                float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / Mathf.Max(1e-6f, ab.sqrMagnitude));
+                if ((p - (a + ab * t)).sqrMagnitude < d * d) return true;
+            }
+        return false;
+    }
 
     /// <summary>갈림 — 길 끝점이 다른 길(끝점이든 중간이든)에 1.5m 안으로 닿는 곳. 가까운 것끼리는 하나로.</summary>
     public static List<Vector2> Junctions(Vector2[][] paths)
@@ -123,6 +153,7 @@ public static class DressPlan
             // 둘레를 울퉁불퉁하게 (1차 시험: 완전한 원이라 인공적이었다) — 방향마다 반지름이 ±28% 흔들린다.
             Vector2 v = p - c.Center;
             float len = v.magnitude;
+            if (len - c.Radius * 1.28f >= best) continue;   // 흔들림을 다 쳐도 지금 가장 가까운 것보다 멀다 — 노이즈를 재지 않는다 (같은 값 · 빠르게)
             float a = Mathf.Atan2(v.y, v.x);
             float wobble = Mathf.PerlinNoise(Mathf.Cos(a) * 1.4f + c.Center.x * 0.13f + 50f, Mathf.Sin(a) * 1.4f + c.Center.y * 0.13f + 50f);
             float d = len - c.Radius * (0.72f + 0.56f * wobble);
@@ -165,6 +196,7 @@ public static class DressPlan
     /// <summary>이 점이 어떤 자리인가 — 소품 배치가 쓴다(바닥은 노이즈를 섞어 따로 판정).</summary>
     public static Spot Classify(ChapterMap map, Vector2 p)
     {
+        if (InFarm(map, p, 0.8f)) return Spot.Path;   // 밭 · 논 위와 둘레 0.8m 에는 소품을 두지 않는다 (2026-11-24 남해도판)
         float wet = WaterDistance(map, p, out bool inWater);
         if (inWater) return Spot.Water;
         if (wet < 1.6f) return Spot.WaterRim;

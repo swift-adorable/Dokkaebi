@@ -36,6 +36,13 @@ public class LockedSite : MonoBehaviour
     /// <summary>에디터 맵 사진용 — 상자 · 문 자리를 만들지 않고 생김새만.</summary>
     public static bool PreviewOnly;
 
+    /// <summary>
+    /// 대문 앞 흙길 네모들 (월드 · x z) — 도트 바닥 굽기(PixelGroundBaker)가 같은 흙길 질감으로 칠한다.
+    /// 게임에서는 무늬 없는 단색 판을 세우지 않는다 (2026-11-26 사용자 「바닥으로 만든 것들 질감이 모두 이상해 · 어우러지게」).
+    /// 지도 사진(PreviewOnly)만 예전처럼 판을 세운다 — 지도는 위에서 작게 찍어 판이 길로 읽힌다.
+    /// </summary>
+    public readonly List<Rect> GatePathRects = new();
+
     public LockSite Site { get; private set; }
     public bool IsOpen { get; private set; }
     public bool Breached { get; private set; }
@@ -292,10 +299,10 @@ public class LockedSite : MonoBehaviour
         cutaway.SetParent(house, false);
         roof3D = new GameObject("Roofs");
         roof3D.transform.SetParent(house, false);
-        float gapRate = plan.Ruin ? 0.3f : 0f;
-        // 안마당 — 흰 모래 (2026-11-20 노트 9번). 담 안 전체에 얇게 깔고 기단 · 바닥이 그 위에 선다. 폐가는 흙 그대로.
-        if (!plan.Ruin)
-            HouseMesh.Box(house, "Yard", Vector3.zero, new Vector3(Site.Size.x - 0.6f, 0.015f, Site.Size.y - 0.6f), "floor_yard", false);
+        float gapRate = 0f;   // 결정 2-166 (폰 「담을 넣다가 말았고 대충 짓다만것같고」) — 폐가도 벽 · 담은 다 세운다. 폐가는 내려앉은 앞 지붕 · 흙 마당으로만 보인다
+        // 안마당 — 다진 흙빛 (결정 2-166 · 폰 「하얀 마당」이 밤에 허옇게 떠 보였다 — 지도 사진도 흙빛으로 찍었다). 폐가는 흙 그대로.
+        if (!plan.Ruin && PreviewOnly)   // 게임에서는 도트 바닥의 집터 흙(PixelGroundBaker · InAnySite)이 안마당을 칠한다 — 단색 판은 지도 사진만
+            HouseMesh.BoxColor(house, "Yard", Vector3.zero, new Vector3(Site.Size.x - 0.6f, 0.015f, Site.Size.y - 0.6f), new Color(0.56f, 0.47f, 0.35f));
         var posts = new HashSet<Vector2Int>();
         void PostOnce(Vector2 p, float h) { if (posts.Add(new Vector2Int(Mathf.RoundToInt(p.x * 10f), Mathf.RoundToInt(p.y * 10f)))) Post(house, new Vector3(p.x, 0f, p.y), h); }
 
@@ -383,6 +390,8 @@ public class LockedSite : MonoBehaviour
                     break;
             }
         }
+
+        GatePath(plan);
 
         // 지붕 — 채마다 우진각, 툇마루까지 덮는다
         for (int i = 0; i < plan.Buildings.Count; i++)
@@ -474,10 +483,65 @@ public class LockedSite : MonoBehaviour
         return false;
     }
 
-    /// <summary>담 한 줄 — 기와담(회벽 몸 + 기와 덮개) · 흙돌담 · 싸리울 · 막돌 돌담. 대문 틈엔 기둥(기와담은 일각문 지붕).</summary>
+    /// <summary>
+    /// 대문 앞 흙길 (결정 2-166 · 폰 「집으로 이어지는 길이 끊겨있는 것처럼」) — 맵 길(집 앞 길)은 집터 남쪽 가운데로 들어온다.
+    /// 대문이 가운데가 아니면(짜임마다 다르다) 담 밖을 따라 대문까지 잇는다: 대문 → 1.2m 밖 → 담을 따라 가운데 → 집터 남쪽 끝 밖 2.2m.
+    /// 지도 사진도 이 집을 그대로 찍으니 지도와 게임이 같다.
+    /// </summary>
+    private void GatePath(HanokPlan plan)
+    {
+        float hz = Site.Size.y * 0.5f;
+        float? gx = null; float bestZ = float.MaxValue;
+        foreach (HanokRun run in plan.Runs)
+        {
+            if (!run.AlongX || run.Openings.Count == 0) continue;
+            if (run.Kind != HanokRunKind.Fence && run.Kind != HanokRunKind.Outer) continue;
+            float z = Mathf.Min(run.A.y, run.B.y);
+            if (z > -hz * 0.4f || z > bestZ) continue;   // 남쪽 바깥 줄만
+            float cx = (run.A.x + run.B.x) * 0.5f;
+            foreach (HanokOpening o in run.Openings)
+                if (o.Kind == HanokOpenKind.Door) { gx = cx + o.At; bestZ = z; }   // 문 자리는 +x 쪽 기준 (FenceRun 과 같다 · 뒤집은 짜임에서 반대쪽으로 갔다)
+        }
+        if (gx == null) { gx = 0f; bestZ = -hz; }   // 담 없는 짜임(ㅁ자 통집 · 주막) — 남쪽 가운데 대문간 · 마루로
+        float plotHalf = hz;
+        if (Site.Chapter == 0)
+            foreach (var (_, pc, psz) in LockSiteTable.Chapter0Plots)
+                if ((pc - Site.Center).sqrMagnitude < 1f) plotHalf = psz.y * 0.5f;
+        var dirt = new Color(0.50f, 0.40f, 0.28f);
+        float zGate = bestZ, zRun = Mathf.Min(bestZ - 1.2f, -hz - 1.0f), zEnd = -plotHalf - LockSiteTable.DoorClear - 4.0f;   // 맵 길(집 앞 길)은 PixelDress.AroundPlots 가 집터 밖 (반폭 + 1.5 + 문 앞 3m)로 민다 — 거기까지 닿게
+        const float W = 1.8f;
+        GatePathRects.Clear();
+        void Piece(string name, Vector3 local, Vector3 size)
+        {
+            Vector3 c = transform.position + local;
+            GatePathRects.Add(new Rect(c.x - size.x * 0.5f, c.z - size.z * 0.5f, size.x, size.z));
+            if (PreviewOnly) HouseMesh.BoxColor(transform, name, local, size, dirt);
+        }
+        // 대문 → 밖으로
+        Piece("GatePathOut", new Vector3(gx.Value, 0f, (zGate + zRun) * 0.5f), new Vector3(W, 0.02f, Mathf.Abs(zGate - zRun) + W * 0.5f));
+        // 담을 따라 가운데로
+        if (Mathf.Abs(gx.Value) > 0.3f)
+            Piece("GatePathAlong", new Vector3(gx.Value * 0.5f, 0f, zRun), new Vector3(Mathf.Abs(gx.Value) + W, 0.02f, W));
+        // 가운데에서 맵 길 끝까지
+        if (zEnd < zRun)
+            Piece("GatePathIn", new Vector3(0f, 0f, (zRun + zEnd) * 0.5f), new Vector3(W, 0.02f, zRun - zEnd + W * 0.5f));
+    }
+
+    /// <summary>담 끝점을 +x(가로) · +z(세로) 쪽으로 — 뒤집은 짜임의 거꾸로 된 담도 길이가 양수가 되게 (결정 2-176).</summary>
+    public static (Vector3 a, Vector3 b) OrderFence(Vector3 a, Vector3 b)
+    {
+        bool alongX = Mathf.Abs(b.x - a.x) > Mathf.Abs(b.z - a.z);
+        return (alongX ? b.x - a.x : b.z - a.z) < 0f ? (b, a) : (a, b);
+    }
+
+    /// <summary>담 한 줄 — 기와담(흙돌 몸 + 기와 덮개 · 짙은 회색 마루) · 흙돌담 · 싸리울 · 막돌 돌담. 대문 틈엔 기둥(기와담은 일각문 지붕).</summary>
     private void FenceRun(Transform parent, HanokFence kind, bool ruin, Vector3 a, Vector3 b, (float at, float width, bool door)[] gates, System.Random rng, bool cut)
     {
         bool alongX = Mathf.Abs(b.x - a.x) > Mathf.Abs(b.z - a.z);
+        // 결정 2-176 — 좌우로 뒤집은 짜임(HanokPlan.Mirror)은 가로 담의 a · b 가 거꾸로(a.x > b.x)라 길이가 음수가 되어
+        //   담 · 막힘(FenceBlock)이 하나도 서지 않고 대문 기둥만 섰다 (사용자 11-30 「담벼락은 짓다 말은곳도 · 못들어가는 집이 통과」).
+        //   대문 자리(at)는 이미 +x 쪽 기준이므로(Mirror 가 뒤집어 둠) 끝점만 바로잡는다.
+        (a, b) = OrderFence(a, b);
         float len = alongX ? b.x - a.x : b.z - a.z;
         Vector3 dir = alongX ? Vector3.right : Vector3.forward;
         float h = kind switch { HanokFence.Giwa => 1.8f, HanokFence.Earth => 1.5f, HanokFence.Stone => 1.3f, _ => 1.3f };
@@ -488,20 +552,20 @@ public class LockedSite : MonoBehaviour
         void Piece(float s0, float s1)
         {
             if (s1 - s0 < 0.05f) return;
-            if (ruin && rng.NextDouble() < 0.35) return;   // 쓰러진 울
+            // (결정 2-166) 폐가 울도 빠짐없이 — 군데군데 빠진 울이 「짓다 만」 것으로 보였다
             Vector3 c = a + dir * ((s0 + s1) * 0.5f);
             float l = s1 - s0;
             float hh = kind == HanokFence.Stone ? h * (0.85f + (float)rng.NextDouble() * 0.3f) : h;
             float low = cut ? Mathf.Min(hh, CutHeight) : hh;
             switch (kind)
             {
-                case HanokFence.Brush:   // 싸리울 — 엮은 가지 띠 + 말뚝
-                    HouseMesh.BoxColor(parent, "Ssari", c, Size(l, low, t), new Color(0.46f, 0.35f, 0.22f));
-                    if (cut && hh > low) HouseMesh.BoxColor(cutaway, "SsariTop", c + Vector3.up * low, Size(l, hh - low, t), new Color(0.46f, 0.35f, 0.22f));
+                case HanokFence.Brush:   // 싸리울 — 엮은 가지 띠 + 말뚝 (2026-11-26 — 단색 판자벽이었다 → 엮은 싸리 그림 fence_ssari)
+                    HouseMesh.Box(parent, "Ssari", c, Size(l, low, t), "fence_ssari");
+                    if (cut && hh > low) HouseMesh.Box(cutaway, "SsariTop", c + Vector3.up * low, Size(l, hh - low, t), "fence_ssari");
                     HouseMesh.Box(parent, "FencePost", a + dir * s0, Size(0.12f, hh + 0.15f, 0.12f), "wood_post");
                     break;
                 default:
-                    string tex = kind == HanokFence.Giwa ? "wall_plaster" : "wall_base";
+                    string tex = "wall_base";   // 결정 2-172 — 시골 기와담 몸도 흙돌(참고 한옥_기와담 하회 · 양동 · 경주), 흰 회벽은 도시 담
                     HouseMesh.Box(parent, "Dam", c, Size(l, low, t), tex);
                     if (cut && hh > low) HouseMesh.Box(cutaway, "DamTop", c + Vector3.up * low, Size(l, hh - low, t), tex);
                     if (kind == HanokFence.Giwa)   // 기와 갓 — 넓은 아래 단 + 좁은 윗단 + 흰 마루 한 줄 (노트 8번)
@@ -509,9 +573,9 @@ public class LockedSite : MonoBehaviour
                         Transform capParent = cut ? cutaway : parent;
                         HouseMesh.Box(capParent, "DamCap", c + Vector3.up * hh, Size(l + 0.02f, 0.12f, t + 0.55f), "roof_giwa");
                         HouseMesh.Box(capParent, "DamCap2", c + Vector3.up * (hh + 0.12f), Size(l + 0.02f, 0.14f, t + 0.2f), "roof_giwa");
-                        HouseMesh.BoxColor(capParent, "DamRidge", c + Vector3.up * (hh + 0.26f), Size(l + 0.02f, 0.06f, 0.16f), new Color(0.90f, 0.88f, 0.82f));
+                        HouseMesh.BoxColor(capParent, "DamRidge", c + Vector3.up * (hh + 0.26f), Size(l + 0.02f, 0.07f, 0.18f), new Color(0.27f, 0.27f, 0.28f));   // 용마루는 짙은 회색 기와 (흰 것은 처마 끝 와구토 점)
                     }
-                    if (kind == HanokFence.Earth) HouseMesh.Box(cut ? cutaway : parent, "DamCap", c + Vector3.up * hh, Size(l + 0.02f, 0.25f, t + 0.25f), "roof_choga");
+                    if (kind == HanokFence.Earth) HouseMesh.Box(cut ? cutaway : parent, "DamCap", c + Vector3.up * (hh - 0.05f), Size(l + 0.02f, 0.3f, t + 0.6f), "roof_choga");   // 이엉 갓은 양쪽으로 0.3m 처진다 (참고 한옥_흙돌담)
                     if (kind == HanokFence.Giwa) HouseMesh.Box(parent, "DamBase", c, Size(l, 0.5f, t + 0.04f), "wall_base");
                     break;
             }

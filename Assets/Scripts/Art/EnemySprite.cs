@@ -43,6 +43,10 @@ public class EnemySprite : MonoBehaviour
 
     private Set set;
     private string species;
+
+    /// <summary>지금 그리는 종 (그림이 꺼져 있으면 null) · 바라보는 방향 0 북 · 1 동 · 2 남 · 3 서 — 시체가 같은 종 · 방향으로 쓰러진다.</summary>
+    public string Species => enabled ? species : null;
+    public int Dir => dir;
     private Transform card;
     private MeshRenderer cardRenderer;
     private MeshRenderer bodyRenderer;

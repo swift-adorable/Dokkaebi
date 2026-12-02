@@ -22,10 +22,13 @@ namespace Dokkaebi.Tests
         [Test]
         public void 길이_만나는_곳은_갈림_공터가_된다()
         {
+            // 0장 남해도판 (결정 2-164) — 고목 둘레길 양쪽 갈림(큰길 · 북쪽 바닷길이 둘레길과 만나는 곳)과 그 밖의 갈림들
             var junctions = DressPlan.Junctions(PixelDress.Paths(0));
-            Assert.GreaterOrEqual(junctions.Count, 3, "고목 앞 · 0-2 갈래 · 방앗간 갈림");
-            Assert.IsTrue(junctions.Exists(j => (j - new Vector2(20f, 0f)).sqrMagnitude < 4f), "고목 앞 두 갈래");
-            Assert.IsTrue(junctions.Exists(j => (j - new Vector2(64f, 0f)).sqrMagnitude < 4f), "0-2 갈래");
+            Assert.GreaterOrEqual(junctions.Count, 10, "오솔길 그물 — 갈림이 많다");
+            MapBlock tree = System.Array.Find(Ch0.Blocks, b => b.Kind == MapBlockKind.Tree);
+            Vector2 west = tree.Center + new Vector2(-22f, 0f), east = tree.Center + new Vector2(22f, 0f);
+            Assert.IsTrue(junctions.Exists(j => (j - west).sqrMagnitude < 9f), "고목 서쪽 갈림 (큰길)");
+            Assert.IsTrue(junctions.Exists(j => (j - east).sqrMagnitude < 9f), "고목 동쪽 갈림 (0-2)");
         }
 
         [Test]
@@ -39,84 +42,115 @@ namespace Dokkaebi.Tests
             Assert.Greater(DressPlan.SteppingStones(Ch0).Count, 0);
         }
 
+        /// <summary>남쪽 냇물(무릎 냇물) — 저수지 남쪽 둑 수문에서 남쪽 만으로 흐른다 (z 를 따라 한 번씩만 지난다).</summary>
+        private static MapStream South => Ch0.Streams[1];
+
         [Test]
         public void 물_안과_물가를_가린다()
         {
-            // 못 (물 네모)
+            // 저수지 (물 덩어리)
             MapBlock pond = System.Array.Find(Ch0.Blocks, b => b.Kind == MapBlockKind.Water);
             Assert.AreEqual(DressPlan.Spot.Water, DressPlan.Classify(Ch0, pond.Center));
-            // 굽이치는 냇물 (결정 2-159) — 가운데는 물, 둑에서 0.8m 밖은 물가
-            MapStream st = Ch0.Streams[0];
-            float cx = st.CenterXAt(10f);
-            Assert.AreEqual(DressPlan.Spot.Water, DressPlan.Classify(Ch0, new Vector2(cx, 10f)));
+            // 굽이치는 냇물 — 가운데는 물, 둑에서 0.8m 밖은 물가
+            MapStream st = South;
+            float cx = st.CenterXAt(-60f);
+            Assert.AreEqual(DressPlan.Spot.Water, DressPlan.Classify(Ch0, new Vector2(cx, -60f)));
             float x = cx;
-            while (st.SignedDistance(new Vector2(x, 10f)) < 0f) x += 0.05f;
-            Assert.AreEqual(DressPlan.Spot.WaterRim, DressPlan.Classify(Ch0, new Vector2(x + 0.8f, 10f)));
+            while (st.SignedDistance(new Vector2(x, -60f)) < 0f) x += 0.05f;
+            Assert.AreEqual(DressPlan.Spot.WaterRim, DressPlan.Classify(Ch0, new Vector2(x + 0.8f, -60f)));
         }
 
         [Test]
         public void 냇물은_곧지_않고_굽이친다()
         {
-            Assert.AreEqual(1, Ch0.Streams.Length, "0장 냇물 하나");
-            MapStream st = Ch0.Streams[0];
+            Assert.AreEqual(2, Ch0.Streams.Length, "0장 냇물 둘 — 저수지 남쪽 · 동쪽 둑 수문에서");
+            MapStream st = South;
             float lo = float.MaxValue, hi = float.MinValue;
-            for (float z = -110f; z <= 110f; z += 2f)
+            for (float z = -130f; z <= 10f; z += 2f)
             {
                 float x = st.CenterXAt(z);
                 Assert.IsFalse(float.IsNaN(x), $"z {z} 에서 냇물이 끊겼다");
                 lo = Mathf.Min(lo, x); hi = Mathf.Max(hi, x);
             }
             Assert.GreaterOrEqual(hi - lo, 12f, "굽이 폭");
-            Assert.LessOrEqual(hi - lo, 26f, "너무 크게 굽이치면 집터 · 길을 덮는다");
-            Assert.LessOrEqual(st.Bounds.yMin, -Ch0.HalfSize.y, "남쪽 끝까지");
-            Assert.GreaterOrEqual(st.Bounds.yMax, Ch0.HalfSize.y, "북쪽 끝까지");
+            // 냇물은 저수지 물 안에서 시작해 바다(만)로 나간다
+            foreach (MapStream s in Ch0.Streams)
+            {
+                Vector2 head = s.Line[0], mouth = s.Line[s.Line.Length - 1];
+                Ch0.WaterDistance(head, out bool headWet);
+                Assert.IsTrue(System.Array.Exists(Ch0.Blocks, b => b.Kind == MapBlockKind.Water && b.Contains(new Vector3(head.x, 0f, head.y), 1f)), "냇물 머리는 저수지 물 안");
+                Assert.IsTrue(headWet);
+                Assert.IsTrue(Ch0.IsBlocked(new Vector3(mouth.x, 0f, mouth.y), 0f) || NearSea(mouth, 10f), $"냇물 어귀 {mouth} 가 바다에 닿는다");
+            }
+        }
+
+        private static bool NearSea(Vector2 p, float r)
+        {
+            Vector2[] coast = ZoneMapTable.CoastOf(0);
+            for (int a = 0; a < 16; a++)
+            {
+                Vector2 q = p + new Vector2(Mathf.Cos(a * Mathf.PI / 8f), Mathf.Sin(a * Mathf.PI / 8f)) * r;
+                bool inside = false;
+                for (int i = 0, j = coast.Length - 1; i < coast.Length; j = i++)
+                    if ((coast[i].y > q.y) != (coast[j].y > q.y) && q.x < (coast[j].x - coast[i].x) * (q.y - coast[i].y) / (coast[j].y - coast[i].y) + coast[i].x)
+                        inside = !inside;
+                if (!inside) return true;
+            }
+            return false;
         }
 
         [Test]
         public void 냇물_거리는_가운데_선을_따라_잰다()
         {
-            MapStream st = Ch0.Streams[0];
-            foreach (float z in new[] { -60f, -22f, 14f, 60f })
+            MapStream st = South;
+            foreach (float z in new[] { -100f, -60f, -20f })
             {
                 float cx = st.CenterXAt(z);
-                Assert.Less(st.SignedDistance(new Vector2(cx, z)), -3f, $"z {z} 가운데는 깊이 물 안");
+                Assert.Less(st.SignedDistance(new Vector2(cx, z)), -1.5f, $"z {z} 가운데는 깊이 물 안");
                 Assert.Greater(DressPlan.WaterDistance(Ch0, new Vector2(cx + 12f, z), out bool inside), 5f, $"z {z} 12m 옆은 물 밖");
                 Assert.IsFalse(inside);
             }
-            // 곧은 냇물이었다면 물이었을 자리가 이제는 뭍 (z 22 에서 냇물은 동쪽으로 굽었다)
-            Assert.Greater(DressPlan.WaterDistance(Ch0, new Vector2(-44f, 22f), out bool was), 0.5f);
+            // 곧은 냇물이었다면 물이었을 자리(머리 · 어귀를 잇는 곧은 선의 가운데)가 이제는 뭍
+            Vector2 mid = (st.Line[0] + st.Line[st.Line.Length - 1]) * 0.5f;
+            Assert.Greater(DressPlan.WaterDistance(Ch0, mid, out bool was), 0.5f);
             Assert.IsFalse(was);
         }
 
         [Test]
-        public void 냇물은_막지_않고_비밀_통로는_물_안이다()
+        public void 물은_덩어리로_막지_않고_비밀_통로는_냇가에_선다()
         {
+            // 물은 덩어리(충돌체 · 화살)로는 막지 않고 걸음만 WaterWalk 가 막는다 (결정 2-179 — 2-149 「무릎 냇물」을 접음)
             foreach (MapBlock b in Ch0.Blocks)
                 if (b.Kind == MapBlockKind.Water) Assert.IsFalse(b.Solid);
-            Assert.AreEqual(0, ObstacleRules.LayerFor(new MapBlock(MapBlockKind.Water, -40f, 0f, 9f, 0.08f, 230f)), "물은 막지 않는다");
+            Assert.AreEqual(0, ObstacleRules.LayerFor(new MapBlock(MapBlockKind.Water, -40f, 0f, 9f, 0.08f, 230f)), "물은 화살 · 시야를 막지 않는다");
             foreach (MapAnchor a in Ch0.Anchors)
                 if (a.Kind == MapAnchorKind.SecretExit)
                 {
-                    DressPlan.WaterDistance(Ch0, new Vector2(a.Position.x, a.Position.z), out bool inside);
-                    Assert.IsTrue(inside, "1장 우물에서 오면 무릎 냇물 안에 선다");
+                    float d = DressPlan.WaterDistance(Ch0, new Vector2(a.Position.x, a.Position.z), out bool inside);
+                    Assert.IsFalse(inside, "1장 우물에서 오면 냇물 안이 아니라 냇가에 선다");
+                    Assert.Less(d, 3f, "냇가 — 물에서 3m 안");
                 }
         }
 
         [Test]
         public void 길은_예전처럼_냇물을_건넌다()
         {
-            MapStream st = Ch0.Streams[0];
-            // 큰길 · 언덕 북쪽 길 · 냇가 쉼터 남쪽 길 — 냇물 양쪽에 점이 있다
-            foreach (int k in new[] { 0, 8, 9 })
-            {
-                bool west = false, east = false;
-                foreach (Vector2 p in PixelDress.Chapter0Paths[k])
+            // 큰길(0)은 남쪽 냇물을, 방앗간 길(3)은 북쪽 냇물을 건넌다 — 길 선분이 냇물 가운데 선과 엇갈린다
+            Assert.IsTrue(Crosses(PixelDress.Chapter0Paths[0], Ch0.Streams[1].Line), "큰길 × 무릎 냇물");
+            Assert.IsTrue(Crosses(PixelDress.Chapter0Paths[3], Ch0.Streams[0].Line), "방앗간 길 × 북쪽 냇물");
+        }
+
+        private static bool Crosses(Vector2[] a, Vector2[] b)
+        {
+            static float Cross(Vector2 o, Vector2 p, Vector2 q) => (p.x - o.x) * (q.y - o.y) - (p.y - o.y) * (q.x - o.x);
+            for (int i = 1; i < a.Length; i++)
+                for (int j = 1; j < b.Length; j++)
                 {
-                    float cx = st.CenterXAt(p.y);
-                    if (p.x < cx) west = true; else east = true;
+                    float d1 = Cross(b[j - 1], b[j], a[i - 1]), d2 = Cross(b[j - 1], b[j], a[i]);
+                    float d3 = Cross(a[i - 1], a[i], b[j - 1]), d4 = Cross(a[i - 1], a[i], b[j]);
+                    if (d1 * d2 < 0f && d3 * d4 < 0f) return true;
                 }
-                Assert.IsTrue(west && east, $"길 {k}");
-            }
+            return false;
         }
 
         [Test]

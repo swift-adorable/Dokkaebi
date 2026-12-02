@@ -41,8 +41,10 @@ public class ZoneMap : MonoBehaviour
             return;
 
         PlacePlayer(map);
+        float t0 = SceneFlow.SinceLoadMs;
         MapRuntime.Attach(gameObject, chapter);   // 지도 · 미니맵 (결정 2-90)
-        RefreshGates();
+        GameLogger.Log($"[LoadTime] 지도 · 미니맵 {SceneFlow.SinceLoadMs - t0:0}ms · 씬 넘김부터 {SceneFlow.SinceLoadMs:0}ms");
+        RefreshGates(redrawMap: false);   // 지도는 방금 Attach 가 그렸다 — 다시 그리면 0장 넘김이 1.4초(폰 3초 남짓) 더 걸렸다 (결정 2-175)
         SecretPassage.SpawnFor(chapter);   // 역행 비밀 통로 — 입구 구역을 끝냈을 때만 (결정 2-88)
     }
 
@@ -75,7 +77,7 @@ public class ZoneMap : MonoBehaviour
     }
 
     /// <summary>금줄 — 열리지 않은 구역으로 가는 길만 막는다. 이름은 「Gate_구역」 (굽기가 만든다).</summary>
-    public void RefreshGates()
+    public void RefreshGates(bool redrawMap = true)
     {
         foreach (Transform child in GetComponentsInChildren<Transform>(true))
         {
@@ -91,7 +93,7 @@ public class ZoneMap : MonoBehaviour
         }
 
         // 지도의 금줄 · 닫힌 구역도 같이 (결정 2-90).
-        if (TryGetComponent(out MapRuntime runtime))
+        if (redrawMap && TryGetComponent(out MapRuntime runtime))
             runtime.RedrawMap();
     }
 

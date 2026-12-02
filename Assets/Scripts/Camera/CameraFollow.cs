@@ -42,7 +42,13 @@ public class CameraFollow : MonoBehaviour
             return;
         }
 
-        if (TryGetComponent(out cam) && cam.orthographic)
+        // 2D 직교 (결정 2-171) — 씬에 원근으로 구워진 카메라도 시작할 때 직교로. 보이는 넓이는 원근 때와 같게(반높이 OrthoSize).
+        if (TryGetComponent(out cam) && ArtCatalog.Orthographic && !cam.orthographic)
+        {
+            cam.orthographic = true;
+            cam.orthographicSize = ArtCatalog.OrthoSize;
+        }
+        if (cam != null && cam.orthographic)
             baseOrthoSize = cam.orthographicSize;   // 2.5D 정사영 카메라(결정 2-127) — 확대는 거리 대신 보이는 크기로
         isReady = true;
     }

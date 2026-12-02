@@ -104,6 +104,7 @@ public static class MapPainter
         }
         foreach (DressPlan.Clearing c in DressPlan.Clearings(map))
         {
+            if (c.Radius < 3f) continue;   // v6: 작은 자리(길목 · 줍기 · 출발 …)는 흙 동그라미를 칠하지 않는다 (사용자 「동그랗게 … 제거」)
             float pad = c.Radius * 1.4f + 1f;
             for (int y = Mathf.Max(0, Py(c.Center.y - pad)); y <= Mathf.Min(h - 1, Py(c.Center.y + pad)); y++)
                 for (int x = Mathf.Max(0, Px(c.Center.x - pad)); x <= Mathf.Min(w - 1, Px(c.Center.x + pad)); x++)
@@ -133,7 +134,7 @@ public static class MapPainter
             bool wet = b.Kind == MapBlockKind.Water;
             if (k == null && !wet) continue;
             // 큰 덩어리일수록 윤곽을 크게 흔든다 — 네모가 안 보이게
-            float amp = wet ? 0.8f : k == Kind.Rock ? 3f : Mathf.Clamp(3.5f + Mathf.Min(b.Size.x, b.Size.z) * 0.15f, 4f, 8f);
+            float amp = wet ? Mathf.Clamp(Mathf.Min(b.Size.x, b.Size.z) * 0.14f, 0.8f, 2.2f) : k == Kind.Rock ? 3f : Mathf.Clamp(Mathf.Min(b.Size.x, b.Size.z) * 0.3f, 1.2f, 8f);   // 작은 덩어리(바닷가 띠 · 낱그루)는 거의 안 흔든다 — 해안선이 뭉개지지 않게 (2026-11-24)
             float hx = b.Size.x * 0.5f, hz = b.Size.z * 0.5f, pad = amp + 1f;
             for (int y = Mathf.Max(0, Py(b.Center.y - hz - pad)); y <= Mathf.Min(h - 1, Py(b.Center.y + hz + pad)); y++)
                 for (int x = Mathf.Max(0, Px(b.Center.x - hx - pad)); x <= Mathf.Min(w - 1, Px(b.Center.x + hx + pad)); x++)
@@ -148,7 +149,9 @@ public static class MapPainter
                     if (wet)
                     {
                         float e = sd + amp * n * 0.5f;
-                        if (e < water[idx]) water[idx] = e;
+                        // 겹친 물 덩어리는 부드럽게 녹여 합친다 (smooth min, 4m) — 저수지가 네모 몇 개로 안 보이게 (v5)
+                        float kk = 4f, hh = Mathf.Max(kk - Mathf.Abs(water[idx] - e), 0f) / kk;
+                        water[idx] = Mathf.Min(water[idx], e) - hh * hh * kk * 0.25f;
                         continue;
                     }
                     float f = -sd + amp * n;

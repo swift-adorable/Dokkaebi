@@ -76,10 +76,62 @@ public static class PixelGroundBaker
         var outPx = new Color32[w * h];
         var rocks = new List<MapBlock>();
         var shutBlocks = new List<MapBlock>();
+        // 대문 앞 흙길 (결정 2-166 · 2026-11-26) — 게임은 단색 판을 걷고 바닥이 같은 길 질감으로 칠한다. 집을 잠깐 세워 네모만 읽고 지운다.
+        var gateRects = new List<Rect>();
+        LockedSite.PreviewOnly = true;
+        try
+        {
+            foreach (ZoneArea area in map.Areas)
+                foreach (LockSite site in LockSiteTable.OpenHouses(map, area.ZoneId))
+                {
+                    LockedSite ls = LockedSite.Create(site);
+                    gateRects.AddRange(ls.GatePathRects);
+                    foreach (MeshFilter mf in ls.GetComponentsInChildren<MeshFilter>(true)) if (mf.sharedMesh != null && !AssetDatabase.Contains(mf.sharedMesh)) Object.DestroyImmediate(mf.sharedMesh);
+                    Object.DestroyImmediate(ls.gameObject);
+                }
+        }
+        finally { LockedSite.PreviewOnly = false; }
+        bool InGate(Vector2 q, float fray)
+        {
+            foreach (Rect r in gateRects)
+                if (q.x > r.xMin - fray && q.x < r.xMax + fray && q.y > r.yMin - fray && q.y < r.yMax + fray) return true;
+            return false;
+        }
+        var yardBlocks = new List<MapBlock>();
+        foreach (MapBlock b in map.Blocks)
+            if (b.Kind is MapBlockKind.Building or MapBlockKind.Stall or MapBlockKind.Well or MapBlockKind.Post) yardBlocks.Add(b);
+        var paddies = new List<MapBlock>();
+        var fields = PixelDress.FieldsOf(map.Chapter);
+        // 논 · 밭 곁인지 1m 칸으로 미리 (칸마다 모든 논 · 밭을 재면 느리다)
+        int farmW = Mathf.CeilToInt(halfX * 2f) + 1, farmH = Mathf.CeilToInt(halfZ * 2f) + 1;
+        var farmCell = new bool[farmW * farmH];
+        void MarkFarm(Vector2 c, Vector2 size)
+        {
+            for (int fz = Mathf.Max(0, (int)(c.y - size.y * 0.5f + halfZ) - 2); fz <= Mathf.Min(farmH - 1, (int)(c.y + size.y * 0.5f + halfZ) + 2); fz++)
+                for (int fx = Mathf.Max(0, (int)(c.x - size.x * 0.5f + halfX) - 2); fx <= Mathf.Min(farmW - 1, (int)(c.x + size.x * 0.5f + halfX) + 2); fx++)
+                    farmCell[fz * farmW + fx] = true;
+        }
+        foreach (var fd in fields) MarkFarm(fd.c, fd.size);
+        foreach (MapBlock b in map.Blocks) if (b.Kind == MapBlockKind.Paddy) MarkFarm(b.Center, new Vector2(b.Size.x, b.Size.z));
         foreach (MapBlock b in map.Blocks)
         {
+            if (b.Kind == MapBlockKind.Paddy) paddies.Add(b);
             if (b.Kind == MapBlockKind.Rock) rocks.Add(b);
             if (b.Kind is MapBlockKind.Bamboo or MapBlockKind.Rock or MapBlockKind.Tree or MapBlockKind.Bush or MapBlockKind.Forest) shutBlocks.Add(b);
+        }
+
+        // 막힌 덩어리를 8m 칸에 미리 나눠 둔다 (남해도판은 덩어리가 860여 개 — 칸마다 다 재면 굽기가 수십 분 걸렸다 · 2026-11-24)
+        const float ShutCell = 8f;
+        int shutGw = Mathf.CeilToInt(halfX * 2f / ShutCell) + 1, shutGh = Mathf.CeilToInt(halfZ * 2f / ShutCell) + 1;
+        var shutGrid = new List<MapBlock>[shutGw * shutGh];
+        foreach (MapBlock b in shutBlocks)
+        {
+            float pad = 5.5f;   // 흔들림 wob 최대 ±4.5m + 여유
+            int x0 = Mathf.Max(0, (int)((b.Center.x - b.Size.x * 0.5f - pad + halfX) / ShutCell)), x1 = Mathf.Min(shutGw - 1, (int)((b.Center.x + b.Size.x * 0.5f + pad + halfX) / ShutCell));
+            int z0 = Mathf.Max(0, (int)((b.Center.y - b.Size.z * 0.5f - pad + halfZ) / ShutCell)), z1 = Mathf.Min(shutGh - 1, (int)((b.Center.y + b.Size.z * 0.5f + pad + halfZ) / ShutCell));
+            for (int gz = z0; gz <= z1; gz++)
+                for (int gx = x0; gx <= x1; gx++)
+                    (shutGrid[gz * shutGw + gx] ??= new List<MapBlock>()).Add(b);
         }
 
         // 배치 틀 (결정 2-147) — 공터 · 디딤돌은 DressPlan이 정한다. 디딤돌은 1m 칸으로 묶어 빨리 찾는다.
@@ -153,13 +205,35 @@ public static class PixelGroundBaker
                 if (clear > 0.6f && road >= roadW - 0.1f && road < roadW + 0.5f) f |= 2;
                 float edgeOfMap = Mathf.Min(map.HalfSize.x - Mathf.Abs(p.x), map.HalfSize.y - Mathf.Abs(p.z));
 
-                if (inWater) t = Stream;
+                // 논 · 밭 (2026-11-24 남해도판) — 논은 물 댄 배미(물 바닥)에 논두렁(진흙), 밭은 흙 · 진흙 이랑이 번갈아
+                float paddyEdge = float.MaxValue, fieldEdge = float.MaxValue; int field = -1;
+                bool farmNear = farmCell[Mathf.Clamp((int)(p.z + halfZ), 0, farmH - 1) * farmW + Mathf.Clamp((int)(p.x + halfX), 0, farmW - 1)];
+                if (farmNear)
+                foreach (MapBlock pb in paddies)
+                    paddyEdge = Mathf.Min(paddyEdge, Mathf.Max(Mathf.Abs(p.x - pb.Center.x) - pb.Size.x * 0.5f, Mathf.Abs(p.z - pb.Center.y) - pb.Size.z * 0.5f));
+                if (farmNear)
+                for (int fi = 0; fi < fields.Length; fi++)
+                {
+                    var fd = fields[fi];
+                    float e = Mathf.Max(Mathf.Abs(q.x - fd.c.x) - fd.size.x * 0.5f, Mathf.Abs(q.y - fd.c.y) - fd.size.y * 0.5f);
+                    if (e < fieldEdge) { fieldEdge = e; field = fi; }
+                }
+                if (paddyEdge < 0f) { t = paddyEdge > -0.8f ? Mud : Stream; f |= 8; }
+                else if (fieldEdge < 0f)
+                {
+                    var fd = fields[field];
+                    float along = fd.alongX ? q.y - fd.c.y : q.x - fd.c.x;
+                    t = fieldEdge > -0.5f ? Grass : (Mathf.Repeat(along, 0.9f) < 0.45f ? Dirt : Mud);
+                    f |= 8;   // 섞지 않고 또렷하게 — 섞기(흐림)에 이랑 줄이 지워졌다 (2026-11-24 폰)
+                }
+                else if (inWater) t = Stream;
                 else if (wet < 0.9f + (n2 - 0.5f) * 0.6f + d * 0.4f) t = RockG;
                 else if (wet < 1.9f + (n2 - 0.5f) * 1.2f + d * 0.6f) t = Mud;
                 else if (stone) { t = RockG; f |= 1; }
                 else if (clear < (n2 - 0.5f) * 1.6f + (nLow - 0.5f) * 1.5f) t = Dirt;
                 else if (road < roadW) t = Trail;
-                else if (ArtCatalog.YardAmount(map, p) > 0.55f + (n2 - 0.5f) * 0.4f + d * 0.25f) t = Dirt;
+                else if (InGate(q, (nLow - 0.5f) * 0.5f + (n2 - 0.5f) * 0.35f)) t = Trail;   // 대문 앞 흙길 — 맵 길과 같은 질감 · 가장자리는 해지게
+                else if (YardAmount(yardBlocks, p) > 0.55f + (n2 - 0.5f) * 0.4f + d * 0.25f) t = Dirt;   // 마당 덩어리만 미리 골라 둔다 (ArtCatalog.YardAmount 와 같은 식)
                 else if (LockSiteTable.InAnySite(map, q, 1.4f + (n2 - 0.5f) * 1.6f + d * 0.6f)) t = Dirt;
                 else if (rocky) t = RockG;
                 else if (edgeOfMap < 7f + (n - 0.5f) * 4f) t = Dark;
@@ -170,8 +244,10 @@ public static class PixelGroundBaker
                 }
             }
             float wob = (Mathf.PerlinNoise(p.x * 0.06f + 3f, p.z * 0.06f + 71f) - 0.5f) * 9f + (Mathf.PerlinNoise(p.x * 0.2f + 5f, p.z * 0.2f + 13f) - 0.5f) * 3f;   // ±4.5m 큰 흔들림 + 잔 흔들림
-            foreach (MapBlock b in shutBlocks)
-                if (b.Contains(p, wob - 0.5f)) { f |= 4; break; }
+            var shutHere = shutGrid[Mathf.Clamp((int)((p.z + halfZ) / ShutCell), 0, shutGh - 1) * shutGw + Mathf.Clamp((int)((p.x + halfX) / ShutCell), 0, shutGw - 1)];
+            if (shutHere != null)
+                foreach (MapBlock b in shutHere)
+                    if (b.Contains(p, wob - 0.5f)) { f |= 4; break; }
             if ((f & 4) != 0 && t != Stream) t = Dark;
             kind[y * w + x] = (byte)t;
             flags[y * w + x] = f;
@@ -226,6 +302,12 @@ public static class PixelGroundBaker
             {
                 int ts0 = sizes[RockG];
                 col = tiles[RockG][(y % ts0) * ts0 + (x % ts0)];
+            }
+            else if ((f & 8) != 0)   // 논 · 밭도 또렷하게 (이랑 · 논두렁)
+            {
+                int kk = kind[y * w + x], ts1 = sizes[kk];
+                col = tiles[kk][(y % ts1) * ts1 + (x % ts1)];
+                if (kk == Mud) col = new Color32((byte)(col.r * 0.78f), (byte)(col.g * 0.74f), (byte)(col.b * 0.7f), 255);   // 고랑 · 논두렁 그늘
             }
             else
             {
@@ -373,6 +455,53 @@ public static class PixelGroundBaker
         Debug.Log($"[PixelGround] {map.Chapter}장 바닥 {w}×{h} ({nx}×{nz} 조각) · 재질 그림 점검 {made.Count - bad}/{made.Count}");
     }
 
+    /// <summary>
+    /// 이미 구운 도트 바닥(조각 그림 · 재질)을 다시 굽지 않고 판만 새 꾸밈 뿌리에 붙인다 — 꾸밈만 다시 만들면(SceneArtDresser.Dress)
+    /// 뿌리를 통째로 지워 바닥 판도 사라졌다(결정 2-179 화면 검증). 조각 나눔은 Bake 와 같은 식.
+    /// </summary>
+    public static bool Reattach(Scene scene, ChapterMap map)
+    {
+        Transform root = null;
+        foreach (GameObject r in scene.GetRootGameObjects())
+            if (r.name == SceneArtDresser.RootName(map)) root = r.transform;
+        if (root == null) return false;
+        string folder = SceneArtDresser.GeneratedFolder;
+        float halfX = map.HalfSize.x + Margin, halfZ = map.HalfSize.y + Margin;
+        int w = Mathf.RoundToInt(halfX * 2f * Ppm), h = Mathf.RoundToInt(halfZ * 2f * Ppm);
+        int nx = Mathf.CeilToInt(w / 4096f), nz = Mathf.CeilToInt(h / 4096f);
+        int cw = Mathf.CeilToInt(w / (float)nx), ch = Mathf.CeilToInt(h / (float)nz);
+        Transform ground = root.Find("Ground");
+        var outer = AssetDatabase.LoadAssetAtPath<Material>($"{folder}/Chapter{map.Chapter}_OuterGround.mat");
+        if (ground != null && outer != null) ground.GetComponent<MeshRenderer>().sharedMaterial = outer;
+        for (int k = root.childCount - 1; k >= 0; k--)
+            if (root.GetChild(k).name.StartsWith("PixelGround")) Object.DestroyImmediate(root.GetChild(k).gameObject);
+        int made = 0;
+        for (int j = 0; j < nz; j++)
+        for (int i = 0; i < nx; i++)
+        {
+            var rect = new RectInt(i * cw, j * ch, Mathf.Min(cw, w - i * cw), Mathf.Min(ch, h - j * ch));
+            string name = $"Chapter{map.Chapter}_PixelGround_{i}_{j}";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>($"{folder}/{name}.mat");
+            if (mat == null) { Debug.LogError($"[PixelGround] {name}.mat 없음 — 「0장만 다시 굽기」로 바닥부터"); return false; }
+            GameObject quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Object.DestroyImmediate(quad.GetComponent<Collider>());
+            quad.name = name.Replace($"Chapter{map.Chapter}_", "");
+            quad.transform.SetParent(root, false);
+            float x0 = -halfX + rect.x / Ppm, z0 = -halfZ + rect.y / Ppm;
+            float sw = rect.width / Ppm, sh = rect.height / Ppm;
+            quad.transform.position = new Vector3(x0 + sw * 0.5f, 0.012f, z0 + sh * 0.5f);
+            quad.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            quad.transform.localScale = new Vector3(sw, sh, 1f);
+            var mr = quad.GetComponent<MeshRenderer>();
+            mr.sharedMaterial = mat;
+            mr.shadowCastingMode = ShadowCastingMode.Off;
+            quad.isStatic = true;
+            made++;
+        }
+        Debug.Log($"[PixelGround] {map.Chapter}장 구운 바닥 판 {made}장을 다시 붙임");
+        return true;
+    }
+
     private static Material Mat(string path, Texture2D tex, Vector2 tiling)
     {
         var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -394,5 +523,18 @@ public static class PixelGroundBaker
         mat.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
         EditorUtility.SetDirty(mat);
         return mat;
+    }
+
+    private static float YardAmount(List<MapBlock> yard, Vector3 p)
+    {
+        float best = 0f;
+        foreach (MapBlock b in yard)
+        {
+            float dx = Mathf.Max(0f, Mathf.Abs(p.x - b.Center.x) - b.Size.x * 0.5f);
+            float dz = Mathf.Max(0f, Mathf.Abs(p.z - b.Center.y) - b.Size.z * 0.5f);
+            if (dx > 6f || dz > 6f) continue;
+            best = Mathf.Max(best, 1f - Mathf.InverseLerp(2.5f, 6f, Mathf.Sqrt(dx * dx + dz * dz)));
+        }
+        return best;
     }
 }

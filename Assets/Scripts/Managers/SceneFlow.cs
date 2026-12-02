@@ -32,6 +32,24 @@ public static class SceneFlow
             : RaidScene;
     }
 
+    /// <summary>
+    /// 소굴에 들어오면 다음에 갈 장의 지도 구역 격자를 뒤에서 미리 만든다 (결정 2-175) — 출발했을 때 지도 그리기가 바로 끝나게.
+    /// </summary>
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    private static void HookPrewarm()
+    {
+        SceneManager.sceneLoaded -= PrewarmOnBunker;
+        SceneManager.sceneLoaded += PrewarmOnBunker;
+        PrewarmOnBunker(SceneManager.GetActiveScene(), LoadSceneMode.Single);
+    }
+
+    private static void PrewarmOnBunker(Scene scene, LoadSceneMode mode)
+    {
+        if (scene.name != BunkerScene) return;
+        ChapterData chapter = ZoneDataTable.ChapterOfZone(StoryManager.TargetZone);
+        if (chapter != null) MapRaster.Prewarm(ZoneMapTable.Of(chapter.Chapter));
+    }
+
     /// <summary>파밍 구역 씬인가 — 옛 평지이거나 장 맵.</summary>
     public static bool IsRaidScene(string sceneName)
         => sceneName == RaidScene || ZoneMapTable.IsMapScene(sceneName);

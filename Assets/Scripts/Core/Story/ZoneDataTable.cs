@@ -303,11 +303,15 @@ public static class ZoneDataTable
         };
     }
 
-    /// <summary>퀘스트가 이 구역과 닿는가 — 이 구역에서 시작하거나, 목표가 이 구역 · 이 구역의 보스다.</summary>
+    /// <summary>퀘스트가 이 구역과 닿는가 — 이 구역에서 시작하거나, 목표가 이 구역 · 이 구역의 보스 · 이 구역의 퀘스트 자리다(결정 2-108).</summary>
     private static bool Touches(QuestDefinition q, string zoneId)
     {
         if (q.StartEvent == StoryTable.EnterEvent(zoneId))
             return true;
+
+        foreach (QuestSpotDefinition s in QuestSpotTable.Spots)
+            if (s.QuestId == q.Id && s.ZoneId == zoneId)
+                return true;
 
         foreach (QuestObjective o in q.Objectives)
         {

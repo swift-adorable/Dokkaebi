@@ -224,7 +224,8 @@ public class EnemyMovement : MonoBehaviour
         // 전에는 rb.linearVelocity.y를 그대로 물려줬다. 중력이 꺼져 있고
         // Rigidbody의 Y 고정도 없어서, 적끼리 부딪혀 한 번 위로 밀리면
         // 그 속도가 영영 남아 하늘로 올라갔다. 탑다운이라 높이는 쓰지 않는다.
-        rb.linearVelocity = new Vector3(direction.x * speed, 0f, direction.z * speed);
+        // 결정 2-180 — 곧장 쫓을 때는 길찾기(물을 뺀 NavMesh)를 거치지 않아 냇물 위로 걸어 들어갔다 — 주인공과 같은 물 거르기
+        rb.linearVelocity = PlayerMovement.LandStep(rb.position, new Vector3(direction.x * speed, 0f, direction.z * speed));
         wantedToMove = speed > 0.1f;
     }
 

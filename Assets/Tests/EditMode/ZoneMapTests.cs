@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
@@ -291,11 +292,14 @@ namespace Dokkaebi.Tests
             ChapterMap map = ZoneMapTable.Of(0);
             System.Func<string, bool> only01 = z => z == "0-1";
 
-            Assert.IsTrue(map.CanStand(new Vector3(-126f, 0f, -72f), only01), "0-1 출발 자리");
-            Assert.IsFalse(map.CanStand(new Vector3(64f, 0f, 0f), only01), "0-2가 닫혀 있다");
-            Assert.IsTrue(map.CanStand(new Vector3(64f, 0f, 0f), z => true));
-            Assert.IsFalse(map.CanStand(new Vector3(-140f, 0f, -86f), z => true), "헛간 안");
-            Assert.IsTrue(map.CanStand(new Vector3(-40f, 0f, 20f), z => true), "냇물은 막히지 않는다");
+            // 0장 남해도판 (2026-11-24) — 자리는 표에서 읽는다: 0-1 출발 · 0-2 출발 · 헛간 · 북쪽 냇물
+            Vector3 start01 = map.Anchors.First(a => a.Kind == MapAnchorKind.Start && a.ZoneId == "0-1").Position;
+            Vector3 start02 = map.Anchors.First(a => a.Kind == MapAnchorKind.Start && a.ZoneId == "0-2").Position;
+            Assert.IsTrue(map.CanStand(start01, only01), "0-1 출발 자리");
+            Assert.IsFalse(map.CanStand(start02, only01), "0-2가 닫혀 있다");
+            Assert.IsTrue(map.CanStand(start02, z => true));
+            Assert.IsFalse(map.CanStand(new Vector3(-210.8f, 0f, -5.6f), z => true), "헛간 안");
+            Assert.IsFalse(map.CanStand(new Vector3(-95f, 0f, 39f), z => true), "냇물에는 서지 못한다 (결정 2-179)");
             Assert.IsFalse(map.CanStand(new Vector3(400f, 0f, 0f), z => true), "바닥 밖");
 
             ChapterMap ch6 = ZoneMapTable.Of(6);

@@ -183,6 +183,10 @@ public class EnemyController : MonoBehaviour, IPoolable
         // 전에는 시체 프리팹의 valueMultiplier를 손으로 적어 두었다.
         // 그러면 희귀 개체를 잡아도 일반과 같은 경험치가 나온다 —
         // 「등급이 곧 드롭 품질이다」가 성립하지 않는다. (Hunting 6절)
+        // 시체 모양 — 이 적의 쓰러짐 그림, 마지막으로 바라본 쪽 (2026-11-26, 전엔 자홍 상자)
+        TryGetComponent(out EnemySprite sprite);
+        CorpseLook.Dress(corpse, sprite != null ? sprite.Species : null, sprite != null ? sprite.Dir : 2);
+
         if (!corpse.TryGetComponent(out CorpseController controller))
             return;
 

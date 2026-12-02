@@ -203,9 +203,10 @@ public static class BunkerLayout
     /// 방 크기 (m). 가로 32 · 세로 20. 벙커 체류는 3분 이내다(Progression 2절).
     /// 22 × 14 에서 넓혔다 — 건물 그림(PixelLab 정면 도트, 캐릭터와 같은 도트 굵기)이 가로 5~7m 라 다섯 채가 들어가게 (2026-11-16).
     /// 32 × 20 에서 40 × 26 으로 한 번 더 — 사용자 「소굴이 좀 작은 것 같아」 (2026-11-17).
+    /// 44 × 32 — 고목 뿌리 굴(BunkerHollow, 2026-11-24)을 담는 판. 실제로 걷는 땅은 굴 모양이고, 이 네모는 바닥 그림 · 배치 검사의 바깥 틀이다.
     /// </summary>
-    public const float RoomWidth = 40f;
-    public const float RoomDepth = 26f;
+    public const float RoomWidth = 44f;
+    public const float RoomDepth = 32f;
 
     /// <summary>벽에서 띄우는 거리. 벽에 붙이면 뒤로 돌아갈 수 없다.</summary>
     public const float WallMargin = 0.75f;
@@ -213,24 +214,55 @@ public static class BunkerLayout
     /// <summary>배치 격자 (m).</summary>
     public const float Snap = 0.5f;
 
-    /// <summary>플레이어 시작 자리.</summary>
-    public static readonly Vector3 Spawn = Vector3.zero;
+    // ── 고목 뿌리 굴 자리 (2026-11-24 · 시안 A-a + A-d) ─────────────
+    // 굴 가운데 스폰 · 설계도, 북서 곳간 굴, 북동 샘 굴 + 약탕간, 남쪽 출발 굴길, 고목 밑동 옆 돌문, 둘레에 건물 기본 자리 넷.
 
-    /// <summary>고정 자리 — 창고 · 파밍 출발 · 설계도 테이블.</summary>
-    public static readonly Vector3 StashPosition = new(-9f, 0f, RoomDepth * 0.5f - 2f);
-    public static readonly Vector3 DeparturePosition = new(0f, 0f, -RoomDepth * 0.5f + 2f);
+    /// <summary>플레이어 시작 자리 — 굴 가운데 조금 남쪽.</summary>
+    public static readonly Vector3 Spawn = new(0f, 0f, -3f);
+
+    /// <summary>고정 자리 — 창고(북서 곳간 굴) · 파밍 출발(남쪽 굴길) · 설계도 테이블.</summary>
+    public static readonly Vector3 StashPosition = new(-14.6f, 0f, 9.4f);
+    public static readonly Vector3 DeparturePosition = new(0f, 0f, -14.0f);   // 굴길 안 — 고정 자리 2m 가 판 가장자리(벽 여유 0.75m) 안에 들게
 
     /// <summary>덕코프처럼 「플레이어 스폰 지점 오른쪽」 [확인됨 — 위키 가이드].</summary>
-    public static readonly Vector3 BlueprintPosition = new(3f, 0f, 0f);
+    public static readonly Vector3 BlueprintPosition = new(3f, 0f, -3f);
 
-    /// <summary>고목 뿌리 샘 (결정 2-73) — 창고의 맞은편 벽. 처음부터 있다.</summary>
-    public static readonly Vector3 SpringPosition = new(7f, 0f, RoomDepth * 0.5f - 2f);
+    /// <summary>고목 뿌리 샘 (결정 2-73) — 북동 샘 굴. 처음부터 있다.</summary>
+    public static readonly Vector3 SpringPosition = new(12.4f, 0f, 9.3f);
+
+    /// <summary>돌문 (본문 164 · 고목 뿌리 아래 네 홈) — 고목 밑동 오른쪽 홈.</summary>
+    public static readonly Vector3 GatePosition = new(5.4f, 0f, 11.8f);
+
+    /// <summary>영감 — 고목에 기댄다 (상인 자리 없을 때). 큰길 끝.</summary>
+    public static readonly Vector3 ElderPosition = new(-1.4f, 0f, 8.4f);
+
+    /// <summary>빗자루 · 오색 매듭 — 고목 뿌리 사이 (본문 116).</summary>
+    public static readonly Vector3 BroomPosition = new(-3.8f, 0f, 8.9f);
+
+    /// <summary>스폰 서쪽 작은 화로 · 멍석 (A-d) — 바닥 그림에 굽고 불꽃만 세운다.</summary>
+    public static readonly Vector3 HearthPosition = new(-3.2f, 0f, -1.4f);
+    public static readonly Rect MatRect = new(-4.2f, -3.55f, 2.0f, 1.1f);
+
+    /// <summary>
+    /// 건물 기본 자리 (굴 둘레) — 처음 놓을 때 이 자리가 비어 있으면 바로 놓는다. 막혔을 때만 예전처럼 직접 고르는 배치 모드.
+    /// </summary>
+    public static bool TryDefaultPose(string buildingId, out BuildingPose pose)
+    {
+        switch (buildingId)
+        {
+            case BuildingTable.Workbench: pose = new BuildingPose(-16.2f, -0.95f, 0); return true;
+            case BuildingTable.Smithy: pose = new BuildingPose(-9.6f, -8.6f, 0); return true;
+            case BuildingTable.GeneralStore: pose = new BuildingPose(9.0f, -8.4f, 0); return true;
+            case BuildingTable.LedgerRoom: pose = new BuildingPose(16.2f, -0.75f, 0); return true;
+        }
+        return TryFixedPose(buildingId, out pose);
+    }
 
     /// <summary>
     /// 약탕간 자리 — 샘 바로 오른쪽 (결정 2-104 · 본문 326 「샘가 저 빈자리에」 · 342 「샘가에 약탕간을 세운다」).
     /// 샘은 소굴에 하나뿐이고 약탕간은 그 곁에만 선다 — 옮길 수 없다.
     /// </summary>
-    public static readonly BuildingPose ApothecaryPose = new(10.75f, RoomDepth * 0.5f - 3.25f, 0);   // 샘 자리 오른쪽 끝에서 0.5m · 깊이 4.5m 가 북쪽 벽 안에 들게
+    public static readonly BuildingPose ApothecaryPose = new(16.6f, 7.9f, 0);   // 샘 굴 오른쪽 — 샘 자리 가장자리에서 1m 안 (뒤쪽은 뿌리벽에 기댄다)
 
     /// <summary>정해진 자리에만 서는 건물인가 — 지금은 약탕간 하나.</summary>
     public static bool TryFixedPose(string buildingId, out BuildingPose pose)
@@ -287,6 +319,10 @@ public static class BunkerLayout
 
         if (footprint.xMin < -halfW || footprint.xMax > halfW
             || footprint.yMin < -halfD || footprint.yMax > halfD)
+            return false;
+
+        // 고목 뿌리 굴 안이어야 한다 — 가운데 · 앞쪽 가장자리가 걸을 땅 (뒤쪽은 뿌리벽에 기대도 된다, 2026-11-24).
+        if (!BunkerHollow.RectInside(footprint))
             return false;
 
         if (occupied == null)

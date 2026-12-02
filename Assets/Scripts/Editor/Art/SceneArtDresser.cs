@@ -338,7 +338,7 @@ public static class SceneArtDresser
             }
             Vector3 focus = player.transform.position;
             // 시점 C (v8 · 사용자 선택) — 원근 · 55° 내려다봄 · 35° 돌림. 정사영 반높이 9.5m 와 같은 넓이가 보이는 거리.
-            cam.orthographic = false;
+            cam.orthographic = ArtCatalog.Orthographic;   // 결정 2-171 — 2D 직교 (시점 C 의 각도 · 넓이는 그대로)
             cam.fieldOfView = ArtCatalog.Fov;
             cam.orthographicSize = ArtCatalog.OrthoSize;
             cam.nearClipPlane = 0.3f;

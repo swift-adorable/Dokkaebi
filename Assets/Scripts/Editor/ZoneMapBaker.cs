@@ -179,6 +179,41 @@ public static class ZoneMapBaker
             }
     }
 
+    /// <summary>
+    /// 결정 2-179 — 적도 물에 들어가지 않게: 걸을 수 없는 물(WaterWalk.Blocks — 다리 · 징검돌 · 잔교는 뺀다)을 1m 칸으로 훑어
+    /// 줄마다 이어진 칸을 한 상자로 묶은 「못 걷는 곳」 부피를 굽는 동안만 둔다.
+    /// </summary>
+    private static GameObject WaterVolumes(GameObject root, ChapterMap map)
+    {
+        int w = Mathf.CeilToInt(map.HalfSize.x * 2f), h = Mathf.CeilToInt(map.HalfSize.y * 2f);
+        var holder = new GameObject("NavWater (bake only)");
+        holder.transform.SetParent(root.transform, false);
+        int boxes = 0;
+        for (int z = 0; z < h; z++)
+        {
+            int run = -1;
+            for (int x = 0; x <= w; x++)
+            {
+                bool wet = x < w && WaterWalk.Blocks(map, new Vector3(x + 0.5f - map.HalfSize.x, 0f, z + 0.5f - map.HalfSize.y));
+                if (wet && run < 0) run = x;
+                if (!wet && run >= 0)
+                {
+                    var go = new GameObject("Water");
+                    go.transform.SetParent(holder.transform, false);
+                    go.transform.position = new Vector3((run + x) * 0.5f - map.HalfSize.x, 0f, z + 0.5f - map.HalfSize.y);
+                    var v = go.AddComponent<NavMeshModifierVolume>();
+                    v.size = new Vector3(x - run, 4f, 1f);
+                    v.center = Vector3.zero;
+                    v.area = NotWalkableArea;
+                    run = -1; boxes++;
+                }
+            }
+        }
+        if (boxes == 0) { Object.DestroyImmediate(holder); return null; }
+        Debug.Log($"[ZoneMap] {map.SceneName} 길찾기에서 뺀 물 줄 {boxes}개 (결정 2-179)");
+        return holder;
+    }
+
     private static void BakeNavMesh(GameObject root, ChapterMap map)
     {
         var ground = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -188,12 +223,15 @@ public static class ZoneMapBaker
         ground.transform.localScale = new Vector3(map.HalfSize.x * 2f, 0.1f, map.HalfSize.y * 2f);
         Object.DestroyImmediate(ground.GetComponent<Renderer>());
 
+        GameObject water = WaterVolumes(root, map);
+
         var surface = root.AddComponent<NavMeshSurface>();
         surface.collectObjects = CollectObjects.Children;
         surface.useGeometry = NavMeshCollectGeometry.PhysicsColliders;
         surface.BuildNavMesh();
 
         Object.DestroyImmediate(ground);
+        if (water != null) Object.DestroyImmediate(water);
 
         if (surface.navMeshData == null)
         {

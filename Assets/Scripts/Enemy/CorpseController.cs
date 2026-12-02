@@ -131,6 +131,9 @@ public class CorpseController : MonoBehaviour, IPoolable
     private void Awake()
     {
         EnsurePassable();
+        // 씬에 직접 놓인 시체도 상자 대신 쓰러진 그림으로 (적이 부르면 CorpseLook.Dress 가 종 · 방향을 바꾼다)
+        if (!TryGetComponent(out CorpseLook _))
+            gameObject.AddComponent<CorpseLook>();
     }
 
     public void OnSpawned()

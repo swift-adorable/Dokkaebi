@@ -72,8 +72,10 @@ public class EnemySpawner : MonoBehaviour
         {
             enemyManager.SetPlayer(player);
 
+            float tBerry = SceneFlow.SinceLoadMs;
             // 【임시】 열매 나무 2~3그루 — 산열매는 몬스터가 아니라 나무에서 딴다 (결정 2-76). 맵(9단계) 때 제자리로.
             BerryTree.SpawnForRaid(player.position);
+            GameLogger.Log($"[LoadTime] 적 생성기 시작 {tBerry:0}ms · 열매 나무 {SceneFlow.SinceLoadMs - tBerry:0}ms");
 
             // 【임시】 철수 지점 2곳 — 25~35m · 원 안에서 5초 버티면 철수 (결정 2-78). 맵(9단계) 때 제자리로.
             if (!SceneFlow.InBunker)
@@ -141,7 +143,7 @@ public class EnemySpawner : MonoBehaviour
 
         Rect r = area.Value.Bounds;
         int chapter = CurrentChapter();
-        int target = PopulationTable.Count(chapter, r.width * r.height);
+        int target = PopulationTable.Count(chapter, ZoneWalkArea.Of(map, area.Value.ZoneId));   // 결정 2-163 — 네모가 아니라 걷는 땅 넓이
         var packs = new List<Vector3>();
         List<Vector3> extractions = ZoneMap.Anchors(MapAnchorKind.Extraction);
         var rng = new System.Random();

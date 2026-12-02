@@ -35,7 +35,7 @@ public static class MapPhotoBaker
     /// 씬의 3D 집과 함께 북서 해 · 그림자로 2배 크기로 찍어 줄인다. 끄면 위의 PaintedMap(평면에 칠한 지도) · 씬 사진으로 돌아간다.
     /// </summary>
     public static bool Rendered3D = true;
-    private const int MaxSize = 2048;
+    private const int MaxSize = 4096;   // 2026-11-24 — 0장이 커져(남해도 · 약 530m) 2048 이면 1m 4화소로 흐려졌다. 이제 1m 7화소
     private const string Folder = "Assets/Resources/" + MapRuntime.PhotoFolder;
 
     [MenuItem("Dokkaebi/Map/지도 사진 굽기 (전부)")]

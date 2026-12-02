@@ -169,7 +169,9 @@ public static class RoomOverviewCapture
         var cam = go.AddComponent<Camera>();
         if (main != null) cam.CopyFrom(main);
         cam.orthographic = true;
-        cam.orthographicSize = BunkerLayout.RoomDepth * 0.5f * Mathf.Cos(ArtCatalog.Pitch * Mathf.Deg2Rad) + 2.5f;
+        // 방 전체 — 세로(깊이)와 가로(폭) 가운데 더 큰 쪽에 맞춘다 (고목 뿌리 굴 44 × 32, 2026-11-24)
+        cam.orthographicSize = Mathf.Max(BunkerLayout.RoomDepth * 0.5f * Mathf.Cos(ArtCatalog.Pitch * Mathf.Deg2Rad) + 2.5f,
+                                         BunkerLayout.RoomWidth * 0.5f / (2400f / 1500f) + 0.5f);
         cam.transform.rotation = Quaternion.Euler(ArtCatalog.Pitch, 0f, 0f);
         cam.transform.position = new Vector3(0f, 0f, 0.5f) - cam.transform.forward * 60f;
         cam.farClipPlane = 200f;

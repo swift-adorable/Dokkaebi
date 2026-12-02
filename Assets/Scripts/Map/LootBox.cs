@@ -28,10 +28,10 @@ public class LootBox : MonoBehaviour
         (Type.Basket,   "광주리",   "big_woven_basket_with_a_lid_tied_shut",          new[] { ItemKind.Material, ItemKind.Consumable, ItemKind.Ammo, ItemKind.Armour, ItemKind.Key }, 1, 3),
     };
 
-    /// <summary>상자 수 기준 — 0-1 넓이에 10개.</summary>
-    public const int BaseCount = 10;
-    /// <summary>한 구역 바깥 상자 최대 (예전 18 — 맵 2배 뒤 30). 열린 집 안 상자는 따로.</summary>
-    public const int MaxCount = 16;   // v8 · 사용자 「파밍 상자(광주리 · 단지) 너무 과하게 많아」 — 40 → 16. 집 안 가구(집터마다 1 ~ 3)가 따로 있다. 이전:   // 결정 2-150 — 덕코프 상자 자리는 우리의 3배(1천㎡당 2.9 · 우리 1.0). 집 안 가구가 들어오면 더 는다
+    /// <summary>상자 수 기준 · 상한 — PopulationTable.BoxBase · BoxMax (결정 2-163 · 걷는 땅 넓이로 잰다).</summary>
+    public const int BaseCount = PopulationTable.BoxBase;
+    /// <summary>한 구역 바깥 상자 최대. 열린 집 안 상자는 따로. (예전 네모 넓이로 16 — v8 사용자 「너무 과하게 많아」. 걷는 땅 넓이로 바꾸며 32)</summary>
+    public const int MaxCount = PopulationTable.BoxMax;
     public const float PixelsPerMeter = 23.5f;
 
     private static readonly Dictionary<string, Texture2D> textures = new();
@@ -124,7 +124,7 @@ public class LootBox : MonoBehaviour
 
         Rect r = area.Value.Bounds;
         int chapter = ZoneDataTable.ChapterOfZone(StoryManager.TargetZone)?.Chapter ?? 0;
-        int target = Mathf.Clamp(Mathf.RoundToInt(BaseCount * Mathf.Pow(r.width * r.height / PopulationTable.ReferenceArea, PopulationTable.AreaPower)), 5, MaxCount);   // 결정 2-149 — 넓이 0.75제곱
+        int target = PopulationTable.BoxCount(ZoneWalkArea.Of(map, area.Value.ZoneId));   // 결정 2-163 — 걷는 땅 넓이 · 상한 32
         var rng = new System.Random();
         var placed = new List<Vector3>();
         var outside = new List<LootBox>();
@@ -141,15 +141,15 @@ public class LootBox : MonoBehaviour
             else if (b.Kind is MapBlockKind.Bamboo or MapBlockKind.Rock or MapBlockKind.Bush)
                 candidates.Add(c + new Vector3((float)(rng.NextDouble() * 2 - 1) * b.Size.x * 0.5f, 0f, -b.Size.z * 0.5f - 1.4f));
         }
-        // 덕코프처럼 — 마을 · 야영지에 몰고 길가에 몇 개씩 (결정 2-150 · SpawnBias)
-        for (int k = 0; k < 40 + target * 6; k++)
+        // 덕코프처럼 — 마을 · 야영지에 몰고 길가에 몇 개씩 (결정 2-150 · SpawnBias). 기댈 곳 곁만 남기므로 넉넉히 뽑는다 (결정 2-180)
+        for (int k = 0; k < 120 + target * 24; k++)
             candidates.Add(SpawnBias.Sample(map, area.Value.ZoneId, r, rng, SpawnBias.Boxes));
 
         foreach (Vector3 p in candidates)
         {
             if (placed.Count >= target)
                 break;
-            if (!area.Value.Contains(p) || map.IsBlocked(p, 0.9f) || Flat(p - start) < 8f || LockedSite.Occupies(p))
+            if (!area.Value.Contains(p) || map.IsBlocked(p, 0.9f) || Flat(p - start) < 8f || LockedSite.Occupies(p) || !Leans(map, p))
                 continue;
             bool near = false;
             foreach (Vector3 e in extractions) near |= Flat(p - e) < 5f;
@@ -170,6 +170,20 @@ public class LootBox : MonoBehaviour
         // 이 판 잠긴 곳의 열쇠 — 바깥 상자 하나에 들어 있을 수 있다 (결정 2-143).
         SeedKeys(outside, rng);
         GameLogger.Log($"[LootBox] 상자 {placed.Count}개 (목표 {target})");
+    }
+
+    /// <summary>
+    /// 결정 2-180 (사용자 11-30 「소품 배치가 여전히 엉망」) — 상자 · 독 · 궤는 기댈 곳 곁에만: 집 · 담 둘레(3m 안), 바위 · 대숲 · 숲 가 · 우물 · 좌판(2.2m 안).
+    /// 풀밭 · 길 한가운데 홀로 놓인 상자가 「마구잡이」로 보였다. 물 · 다리 · 길 위는 뺀다.
+    /// </summary>
+    public static bool Leans(ChapterMap map, Vector3 p)
+    {
+        var q = new Vector2(p.x, p.z);
+        if (WaterWalk.IsWet(map, q) || WaterWalk.OnCrossing(map, q)) return false;
+        if (LockSiteTable.InAnySite(map, q, 3f)) return true;
+        foreach (MapBlock b in map.Blocks)
+            if (b.Solid && b.Kind is not (MapBlockKind.Tree or MapBlockKind.Bush or MapBlockKind.Fence) && b.Contains(p, 2.2f)) return true;   // 덤불 덩어리는 그림으로 잘 안 보이고 밭 울은 기댈 곳으로 안 읽혀, 곁의 상자가 홀로 놓인 듯했다 (화면 검증)
+        return false;
     }
 
     private static void SeedKeys(List<LootBox> boxes, System.Random rng)

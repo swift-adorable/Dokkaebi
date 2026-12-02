@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace Dokkaebi.Tests
 {
@@ -111,6 +112,28 @@ namespace Dokkaebi.Tests
             Assert.AreEqual(s.Center.y - s.Size.y * 0.5f, s.Door.z, 0.001f);
             Assert.IsTrue(s.Inside(new UnityEngine.Vector3(s.Center.x, 0f, s.Center.y)));
             Assert.IsFalse(s.Inside(s.Door + new UnityEngine.Vector3(0f, 0f, -1f)));
+        }
+
+        [Test]
+        public void 뒤집은_짜임의_담도_모두_선다()
+        {
+            // 결정 2-176 — HanokPlan.Mirror 로 가로 담 a · b 가 거꾸로 되면 길이가 음수라 담 · 막힘이 하나도 서지 않았다
+            int mirroredRuns = 0;
+            foreach (var e in HanokPlan.Table)
+                for (int seed = 0; seed < 8; seed++)
+                {
+                    HanokPlan plan = HanokPlan.Make(e.Variant, e.Size, new System.Random(seed));
+                    foreach (HanokRun run in plan.Runs)
+                    {
+                        if (run.Kind != HanokRunKind.Fence) continue;
+                        Vector3 a = new(run.A.x, 0f, run.A.y), b = new(run.B.x, 0f, run.B.y);
+                        if (run.AlongX && a.x > b.x) mirroredRuns++;
+                        var (oa, ob) = LockedSite.OrderFence(a, b);
+                        float len = run.AlongX ? ob.x - oa.x : ob.z - oa.z;
+                        Assert.Greater(len, 0.5f, $"{e.Variant} seed {seed} 담 길이");
+                    }
+                }
+            Assert.Greater(mirroredRuns, 0, "뒤집은 짜임이 시험에 들어 있어야 한다");
         }
 
         [Test]
