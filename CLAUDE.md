@@ -21,8 +21,13 @@
 - 에디터 창이 뒤에 있으면 Unity 가 느려져 시간 초과가 잦다 — 오래 걸리면 기다린다.
 
 ## 테스트
-- `run_tests`(EditMode) 뒤 `unity-wait.sh tests` 로 판정. 통과 = `known-failures.txt` 밖의 실패 0 (지금 1075/1076).
+- `run_tests`(EditMode) 뒤 `unity-wait.sh tests` 로 판정. 통과 = `known-failures.txt` 밖의 실패 0 (지금 1083개 · 알려진 실패 없음).
+- 에디터가 꺼져 있을 때만 `.claude/scripts/unity-batch-tests.sh` (batchmode, 같은 판정).
 - 새 로직에는 EditMode 테스트를 함께 둔다.
+
+## 검증
+- 아트(맵 · 소품 · 바닥 · 건물 그림) · UI 를 바꾼 작업은 보고 전에 `visual-verifier` 서브 에이전트에 사용자 요청 원문 · 같은 자리 전/후 사진 · 바꾼 파일을 주고 판정을 받는다. 「더 고칠 것」이 나오면 고치고 다시. 판정 표를 보고에 붙인다.
+- Stop hook(`visual-verify-reminder.sh`)이 검증 뒤에 바뀐 아트 · UI 파일이 있으면 한 번 멈춰 알린다.
 
 ## 커밋
 - 커밋 · 푸시는 사용자가 시킬 때만. 파일은 이름으로 add (`git add -A` · `.` 쓰지 않음). 커밋 메시지에 공동 작성자 줄을 넣지 않는다.
