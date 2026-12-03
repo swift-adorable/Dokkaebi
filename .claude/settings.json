@@ -103,6 +103,16 @@
             "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/unity-menu-guard.sh"
           }
         ]
+      },
+      {
+        "matcher": "Bash|Agent|SendUserFile|AskUserQuestion|mcp__ccd_.*",
+        "hooks": [
+          {
+            "type": "command",
+            "onFailure": "block",
+            "command": "python3 -I \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/korean-guard.py tool"
+          }
+        ]
       }
     ],
     "PostToolUse": [
@@ -139,6 +149,10 @@
     "Stop": [
       {
         "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/korean-guard.py stop"
+          },
           {
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/backup-reminder.sh"
