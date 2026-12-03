@@ -12,7 +12,10 @@ STAMP="Temp/visual-verify.stamp"
 changed=$(git status --porcelain -- \
   'Assets/Resources/*.png' 'Assets/Art/**' 'Assets/Scripts/UI/**' 'Assets/Scripts/Art/**' \
   'Assets/Scripts/Editor/MapRender3D*.cs' 'Assets/Scripts/Editor/Art/**' 'Assets/Scripts/Map/LockedSite.cs' \
-  'Assets/Scripts/Bunker/*Sprite*.cs' 'Assets/Scripts/Bunker/BunkerScenery.cs' 2>/dev/null | awk '{print $NF}')
+  'Assets/Scripts/Bunker/*Sprite*.cs' 'Assets/Scripts/Bunker/BunkerScenery.cs' \
+  ':(exclude)Assets/Art/CC0_Trial' ':(exclude)Assets/Art/CC0_Trial/**' ':(exclude)Assets/Art/CC0_Trial.meta' \
+  2>/dev/null | awk '{print $NF}')
+# Assets/Art/CC0_Trial = 받은 3D 팩 시험(커밋에서 늘 빼 둠, 게임에 안 나옴) — 늘 「바뀐 파일」로 남아 알림이 매번 울리던 것을 뺀다
 [ -n "$changed" ] || exit 0
 
 newest=""
