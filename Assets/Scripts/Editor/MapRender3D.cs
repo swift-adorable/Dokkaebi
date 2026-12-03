@@ -370,7 +370,7 @@ public sealed partial class MapRender3D : System.IDisposable
         }
         var card = new GameObject($"Prop_{sprite}");
         card.transform.SetParent(parent, false);
-        card.transform.position = new Vector3(at.x, 0f, at.y);
+        card.transform.position = new Vector3(at.x, 0f, at.y) + ArtCatalog.CardFootOffset(sprite, BuildingSprite.PixelsPerMeter);   // 결정 2-181
         card.transform.rotation = ArtCatalog.CardTilt;
         float w = tex.width / BuildingSprite.PixelsPerMeter;
         card.transform.localScale = new Vector3(w, w * tex.height / tex.width, 1f);

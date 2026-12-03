@@ -1195,6 +1195,38 @@ public static class PropCraft
             k.Lump(G.Solid, M.Leaves, at + new Vector3(k.F(-0.1f, 0.1f) * s, 0.24f * s, k.F(-0.1f, 0.1f) * s), Vector3.one * 0.22f * s, k.F(0f, 360f), 0, 0.15f);
     }
 
+    /// <summary>
+    /// 평상 — 마당에 두는 낮은 나무 마루 (2.2 × 1.5m · 높이 0.42m — 지금 평상 그림과 같은 크기). 굵은 테 넷 · 다리 여섯(긴 쪽 셋씩) · 아래 가로대 ·
+    /// 긴 쪽으로 깐 마루널(틈 1cm, 널마다 빛 조금씩 다름) · 반쯤 펴 둔 돗자리. yaw 0 = 긴 쪽이 x(동서).
+    /// </summary>
+    public static void Pyeongsang(PropKit k, Vector2 p, float yaw)
+    {
+        const float L = 2.2f, W = 1.5f, H = 0.42f, rail = 0.09f, leg = 0.085f;
+        var f = new Frame(new Vector3(p.x, 0f, p.y), yaw);
+        // 다리 — 긴 쪽 셋씩
+        foreach (float sz in new[] { -1f, 1f })
+            foreach (float tx in new[] { -1f, 0f, 1f })
+                k.Box(G.Solid, M.WoodDark, f.P(tx * (L * 0.5f - leg * 0.7f), (H - rail) * 0.5f, sz * (W * 0.5f - leg * 0.7f)), new Vector3(leg, H - rail, leg), f.Q, 0.008f, Vector3.up);
+        // 아래 가로대 — 짧은 쪽 다리끼리 (발목 높이)
+        foreach (float tx in new[] { -1f, 1f })
+            k.Box(G.Solid, M.WoodDark, f.P(tx * (L * 0.5f - leg * 0.7f), 0.12f, 0f), new Vector3(0.05f, 0.05f, W - leg * 1.4f), f.Q, 0.006f, Vector3.forward);
+        // 테 — 긴 쪽 둘 · 짧은 쪽 둘, 마루널보다 짙은 나무 (마루널보다 1cm 높게 올라와 귀가 보인다)
+        foreach (float sz in new[] { -1f, 1f })
+            k.Box(G.Solid, M.WoodDark, f.P(0f, H - rail * 0.5f + 0.01f, sz * (W * 0.5f - rail * 0.5f)), new Vector3(L, rail, rail), f.Q, 0.012f, Vector3.right);
+        foreach (float sx in new[] { -1f, 1f })
+            k.Box(G.Solid, M.WoodDark, f.P(sx * (L * 0.5f - rail * 0.5f), H - rail * 0.5f + 0.01f, 0f), new Vector3(rail, rail, W - rail * 2f), f.Q, 0.012f, Vector3.forward);
+        // 마루널 — 긴 쪽으로 일곱 장, 짙은 나무 (옅은 널은 바래 보이고 못 자국 점무늬가 어색했다 — 12-03 비교 시트)
+        const int n = 7;
+        float inner = W - rail * 2f, bw = inner / n;
+        for (int i = 0; i < n; i++)
+        {
+            float z = -inner * 0.5f + bw * (i + 0.5f);
+            k.Box(G.Solid, k.Chance(0.3f) ? M.PlankWet : M.WoodDark, f.P(0f, H - 0.02f, z), new Vector3(L - rail * 2f, 0.035f, bw - 0.012f), f.Q * Quaternion.Euler(0f, k.F(-0.4f, 0.4f), 0f), 0.006f, Vector3.right);
+        }
+        // 돗자리 — 한쪽 2/3 쯤 펴 둠 (지금 평상 그림처럼)
+        k.Box(G.Solid, M.Mat, f.P(L * 0.12f, H + 0.004f, 0f), new Vector3(L * 0.58f, 0.01f, inner * 0.92f), f.Q * Quaternion.Euler(0f, 2f, 0f), 0f, Vector3.right);
+    }
+
     /// <summary>궤짝 — 널 상자에 귀 띠 · 뚜껑 널.</summary>
     public static void Crate(PropKit k, Vector3 at, float yaw, float s)
     {

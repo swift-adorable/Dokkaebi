@@ -47,6 +47,30 @@ public static class ArtCatalog
         }
     }
 
+    /// <summary>
+    /// 결정 2-181 — 게임 각도(55° · 35°)로 지은 네모 소품 그림의 「땅 가운데」 픽셀: 그림 밑 가운데에서 오른쪽 x · 위 y 칸.
+    /// 이 그림들은 앞 모서리가 땅 · 담과 나란한 마름모로 그려져 놓는 자리가 그림 밑이 아니라 안쪽에 있다.
+    /// (평상 = 3D 단색 밑그림 → PixelLab · 장독대 = 3D 돌 받침 + 예전 그림의 독, ~/Dokkaebi-art/out/square_props)
+    /// </summary>
+    private static readonly Dictionary<string, Vector2> CardFootPx = new()
+    {
+        ["pyeongsang"] = new Vector2(0f, 23.91f),
+        ["jangdokdae"] = new Vector2(0f, 19.09f),
+    };
+
+    /// <summary>
+    /// 세운 그림 밑동(카드 원점)을 옮길 월드 거리 — 그 그림의 땅 가운데 픽셀이 놓는 자리에 오게. 화면 자리를 맞춘 뒤 시선을 따라
+    /// 땅(y = 0)으로 내려, 깊이(_FlatDepth · 밑동에서 잡음)도 땅 위에서 잡힌다. 표에 없는 그림은 0.
+    /// </summary>
+    public static Vector3 CardFootOffset(string sprite, float pixelsPerMeter)
+    {
+        if (!CardFootPx.TryGetValue(sprite, out Vector2 f)) return Vector3.zero;
+        Quaternion t = CardTilt;
+        Vector3 o = -(t * Vector3.right) * (f.x / pixelsPerMeter) - (t * Vector3.up) * (f.y / pixelsPerMeter);
+        Vector3 fwd = t * Vector3.forward;
+        return o - fwd * (o.y / fwd.y);
+    }
+
     public const string TreeFolder = "Assets/The Higalina Vault/Trees/Icons/without_shadow";
     public const string RockFolder = "Assets/KebapGuy/StoneRockPack/Sprites";
 

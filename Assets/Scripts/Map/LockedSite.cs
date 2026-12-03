@@ -420,7 +420,7 @@ public class LockedSite : MonoBehaviour
             switch (y.Kind)
             {
                 case "jangdok":   // 장독대 — 돌 단 위 장독
-                    // PixelLab 장독대 그림 (2026-11-20) — 돌 단 + 크고 작은 독 무리가 한 장에
+                    // 장독대 그림 — 돌 단(결정 2-181 게임 각도 3D) + 크고 작은 독 무리가 한 장에
                     WorldCard("jangdokdae", at, house);
                     Blocker("JangdokBlock", at, new Vector3(2.0f, 1f, 1.1f), low: true);
                     break;
@@ -437,7 +437,7 @@ public class LockedSite : MonoBehaviour
                     Blocker("WellBlock", at, new Vector3(1.3f, 1f, 1.3f), low: true);
                     break;
                 case "pyeongsang":   // 평상
-                    WorldCard("pyeongsang", at, house);   // PixelLab 평상 그림 (2026-11-20)
+                    WorldCard("pyeongsang", at, house);   // 평상 그림 — 게임 각도 3D 밑그림 → PixelLab (결정 2-181)
                     break;
                 case "stepping":   // 박석 디딤돌 — 대문에서 대청 쪽으로
                     for (int i = -2; i <= 2; i++)
@@ -849,6 +849,7 @@ public class LockedSite : MonoBehaviour
         var card = new GameObject($"Prop_{sprite}");
         card.transform.SetParent(parent, false);
         card.transform.localPosition = local;
+        card.transform.position += ArtCatalog.CardFootOffset(sprite, BuildingSprite.PixelsPerMeter);   // 결정 2-181 — 게임 각도 그림의 발 자리
         card.transform.rotation = ArtCatalog.CardTilt;
         float w = tex.width / BuildingSprite.PixelsPerMeter;
         card.transform.localScale = new Vector3(w, w * tex.height / tex.width, 1f);
