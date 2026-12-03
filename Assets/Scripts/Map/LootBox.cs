@@ -21,11 +21,11 @@ public class LootBox : MonoBehaviour
 
     private static readonly (Type type, string label, string sprite, ItemKind[] kinds, int minRolls, int maxRolls)[] Types =
     {
-        (Type.Jar,      "장독",     "set_of_earthenware_pickling_jars",               new[] { ItemKind.Consumable, ItemKind.Material }, 1, 3),
-        (Type.Chest,    "반닫이 궤", "wooden_blanket_chest_with_iron_handles",         new[] { ItemKind.Material, ItemKind.Ammo, ItemKind.Key }, 2, 4),
-        (Type.Medicine, "약단지",   "lidded_clay_pot_rattling_with_something_inside", new[] { ItemKind.Consumable }, 1, 2),
-        (Type.Arms,     "화살 궤",  "crate_of_arrows_with_a_lid",                     new[] { ItemKind.Ammo, ItemKind.Weapon, ItemKind.Armour }, 1, 3),
-        (Type.Basket,   "광주리",   "big_woven_basket_with_a_lid_tied_shut",          new[] { ItemKind.Material, ItemKind.Consumable, ItemKind.Ammo, ItemKind.Armour, ItemKind.Key }, 1, 3),
+        (Type.Jar,      "장독",     "jars",        new[] { ItemKind.Consumable, ItemKind.Material }, 1, 3),
+        (Type.Chest,    "반닫이 궤", "bandaji",     new[] { ItemKind.Material, ItemKind.Ammo, ItemKind.Key }, 2, 4),
+        (Type.Medicine, "약단지",   "loot_pot",    new[] { ItemKind.Consumable }, 1, 2),
+        (Type.Arms,     "화살 궤",  "dwiju",       new[] { ItemKind.Ammo, ItemKind.Weapon, ItemKind.Armour }, 1, 3),
+        (Type.Basket,   "광주리",   "loot_basket", new[] { ItemKind.Material, ItemKind.Consumable, ItemKind.Ammo, ItemKind.Armour, ItemKind.Key }, 1, 3),
     };
 
     /// <summary>상자 수 기준 · 상한 — PopulationTable.BoxBase · BoxMax (결정 2-163 · 걷는 땅 넓이로 잰다).</summary>
@@ -135,7 +135,14 @@ public class LootBox : MonoBehaviour
         foreach (MapBlock b in map.Blocks)
         {
             var c = new Vector3(b.Center.x, 0f, b.Center.y);
-            if (b.Kind is MapBlockKind.Building or MapBlockKind.Stall or MapBlockKind.Well)
+            if (b.Kind is MapBlockKind.Building)
+                // 건물은 옆벽 곁 · 뒤 귀퉁이 — 문(남쪽 벽 가운데) 앞은 비운다 (사용자 12-03 「소품 배치도 엉망」: 광주리 · 수레가 방앗간 문을 막았다)
+                for (int k = 0; k < 4; k++)
+                {
+                    float side = k % 2 == 0 ? -1f : 1f;
+                    candidates.Add(c + new Vector3(side * (b.Size.x * 0.5f + 2.8f + (float)rng.NextDouble() * 0.6f), 0f, ((float)rng.NextDouble() * 1.4f - 0.9f) * b.Size.z * 0.5f));
+                }
+            else if (b.Kind is MapBlockKind.Stall or MapBlockKind.Well)
                 for (int k = 0; k < 4; k++)
                     candidates.Add(c + new Vector3((float)(rng.NextDouble() * 2 - 1) * (b.Size.x * 0.5f + 1.5f), 0f, -b.Size.z * 0.5f - 1.2f - (float)rng.NextDouble() * 2f));
             else if (b.Kind is MapBlockKind.Bamboo or MapBlockKind.Rock or MapBlockKind.Bush)
@@ -149,7 +156,7 @@ public class LootBox : MonoBehaviour
         {
             if (placed.Count >= target)
                 break;
-            if (!area.Value.Contains(p) || map.IsBlocked(p, 0.9f) || Flat(p - start) < 8f || LockedSite.Occupies(p) || !Leans(map, p))
+            if (!area.Value.Contains(p) || map.IsBlocked(p, 0.9f) || Flat(p - start) < 8f || LockedSite.Occupies(p) || LockedSite.OnGatePath(p) || !Leans(map, p) || BeforeDoor(map, p))
                 continue;
             bool near = false;
             foreach (Vector3 e in extractions) near |= Flat(p - e) < 5f;
@@ -183,6 +190,26 @@ public class LootBox : MonoBehaviour
         if (LockSiteTable.InAnySite(map, q, 3f)) return true;
         foreach (MapBlock b in map.Blocks)
             if (b.Solid && b.Kind is not (MapBlockKind.Tree or MapBlockKind.Bush or MapBlockKind.Fence) && b.Contains(p, 2.2f)) return true;   // 덤불 덩어리는 그림으로 잘 안 보이고 밭 울은 기댈 곳으로 안 읽혀, 곁의 상자가 홀로 놓인 듯했다 (화면 검증)
+        return false;
+    }
+
+    /// <summary>
+    /// 건물 덩어리(0장 헛간 · 방앗간 — ClosedHanok) 문 앞 띠인가 — 남쪽 벽 가운데 폭 4m · 벽에서 4m 까지.
+    /// 길가 · 마을에서 뽑은 후보도 여기에는 두지 않는다 (사용자 12-03 — 광주리가 문을 막았다). 벽에서 1.6m 안(처마 밑)도 같이 뺀다.
+    /// </summary>
+    public static bool BeforeDoor(ChapterMap map, Vector3 p)
+    {
+        foreach (MapBlock b in map.Blocks)
+        {
+            if (b.Kind != MapBlockKind.Building) continue;
+            float front = b.Center.y - b.Size.z * 0.5f;
+            if (Mathf.Abs(p.x - b.Center.x) < 2f && p.z < front + 0.5f && p.z > front - 4f) return true;
+            // 처마 곁 — 벽에서 2.4m 안은 지붕(처마 약 0.5m)이 상자 그림을 반쯤 덮어 무엇인지 안 읽혔다 (12-03 화면 검증, 방앗간 동쪽 광주리 · 뒤 물가 궤)
+            if (b.Contains(p, 2.4f)) return true;
+            // 집 뒤(북쪽) 3.5m — 55° 로 내려다보면 지붕(용마루 높이 약 5m)이 뒤쪽 땅을 덮어, 거기 놓인 상자가 지붕 끝에 반쯤 걸쳐 보였다 (12-03 화면 검증 — 방앗간 뒤 물가 광주리 · 헛간 지붕 모서리 궤)
+            float back = b.Center.y + b.Size.z * 0.5f;
+            if (Mathf.Abs(p.x - b.Center.x) < b.Size.x * 0.5f + 2f && p.z > back && p.z < back + 3.5f) return true;
+        }
         return false;
     }
 
@@ -237,7 +264,7 @@ public class LootBox : MonoBehaviour
         string sprite = Types[typeIndex].sprite;
         if (!textures.TryGetValue(sprite, out Texture2D tex) || tex == null)
         {
-            tex = Resources.Load<Texture2D>($"Wild/{sprite}");   // 상자 그림은 아직 받은 팩 (장 꾸밈은 World 로 바뀜 · 결정 2-148)
+            tex = Resources.Load<Texture2D>($"World/{sprite}");   // 게임 도트 굵기(1m = 23.5칸) 그림 — 받은 팩 그림은 두 배쯤 커서 광주리가 문만 했다 (사용자 12-03 「소품 배치도 엉망」)
             textures[sprite] = tex;   // 정적으로 붙잡아 둔다 (BuildingSprite 와 같은 이유)
         }
         if (tex == null)

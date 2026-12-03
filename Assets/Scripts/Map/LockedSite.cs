@@ -101,6 +101,23 @@ public class LockedSite : MonoBehaviour
         return false;
     }
 
+    /// <summary>
+    /// 대문에서 맵 길까지 이어진 흙길(GatePathRects) 위나 그 곁(margin)인가 — 줍는 상자를 대문 길목에 두지 않는다
+    /// (12-03 화면 검증 — 0-1 house3 대문 틈 바로 앞에 반닫이 궤가 놓였다).
+    /// </summary>
+    public static bool OnGatePath(Vector3 p, float margin = 1.2f)
+    {
+        foreach (LockedSite s in Active)
+        {
+            if (s == null)
+                continue;
+            foreach (Rect r in s.GatePathRects)
+                if (p.x >= r.xMin - margin && p.x <= r.xMax + margin && p.z >= r.yMin - margin && p.z <= r.yMax + margin)
+                    return true;
+        }
+        return false;
+    }
+
     public static LockedSite Create(LockSite site)
     {
         var root = new GameObject($"LockedSite_{site.Id}");

@@ -152,13 +152,15 @@ public static class HouseMesh
         root.transform.SetParent(parent, false);
         Material roof = Mat(roofTex, out float tm);
         float x0 = r.xMin - overhang, x1 = r.xMax + overhang, z0 = r.yMin - overhang, z1 = r.yMax + overhang;
-        bool alongX = x1 - x0 >= z1 - z0;
+        // 거의 정사각형이면 앞면(동서)과 나란히 — 집은 남쪽에 문을 낸다 (사용자 12-03 「한옥 지붕 찌그러지고」: 9.6 × 9.7m 방앗간이
+        // 용마루 없는 뾰족 피라미드가 되어, 55° 로 내려다보면 뒤쪽 두 면까지 보여 꼭짓점이 한쪽으로 쏠린 찌그러진 모양이었다)
+        bool alongX = x1 - x0 >= (z1 - z0) * 0.85f;
         float half = (alongX ? z1 - z0 : x1 - x0) * 0.5f;
         float eave = wallH - 0.25f, ridge = wallH + rise;
         float cx = (x0 + x1) * 0.5f, cz = (z0 + z1) * 0.5f;
-        Vector3 rA, rB;   // 용마루 양 끝
-        if (alongX) { float h = Mathf.Min(half, (x1 - x0) * 0.5f - 0.01f); rA = new Vector3(x0 + h, ridge, cz); rB = new Vector3(x1 - h, ridge, cz); }
-        else { float h = Mathf.Min(half, (z1 - z0) * 0.5f - 0.01f); rA = new Vector3(cx, ridge, z0 + h); rB = new Vector3(cx, ridge, z1 - h); }
+        Vector3 rA, rB;   // 용마루 양 끝 — 용마루는 긴 변의 30% 이상 (짧으면 합각 쪽 면이 가팔라질 뿐 모양은 우진각)
+        if (alongX) { float h = Mathf.Min(half, (x1 - x0) * 0.35f); rA = new Vector3(x0 + h, ridge, cz); rB = new Vector3(x1 - h, ridge, cz); }
+        else { float h = Mathf.Min(half, (z1 - z0) * 0.35f); rA = new Vector3(cx, ridge, z0 + h); rB = new Vector3(cx, ridge, z1 - h); }
         // 【처마 끝 들림】 (2026-11-20 · 마인크래프트 한옥 노트 5번) — 기와지붕은 네 귀가 0.45m 들리고 처마 가운데가 가장 낮다.
         float lift = ridgeCap ? Mathf.Min(0.45f, rise * 0.3f) : 0f;
         Vector3 SW = new(x0, eave + lift, z0), SE = new(x1, eave + lift, z0), NE = new(x1, eave + lift, z1), NW = new(x0, eave + lift, z1);

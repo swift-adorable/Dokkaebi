@@ -195,6 +195,32 @@ public static class PixelDress
         return false;
     }
 
+    /// <summary>
+    /// 결정 2-184 (할 일 「잔교 둘레 붉은 줄기 나무가 한 줄로」) — 나루 둘레를 12m 원으로 칼같이 비우면 숲이 원 테두리에서 잘려
+    /// 소나무 밑동이 원호를 따라 한 줄로 늘어섰다. 비우는 반지름을 노이즈로 9.5 ~ 13.5m 흔들고, 그 밖 6m 띠에서는 큰 나무만 차츰 성기게 남긴다.
+    /// 난수(c.R)를 쓰지 않아 다른 꾸밈 자리는 그대로다.
+    /// </summary>
+    public static bool DockClear(int chapter, string sprite, Vector2 p)
+    {
+        if (chapter != 0) return false;
+        foreach (Vector4 d in Chapter0Docks)
+        {
+            float dist = (new Vector2(d.x + d.z * 4f, d.y + d.w * 4f) - p).magnitude;
+            if (dist > 20f) continue;
+            float r = 9.5f + 4f * Mathf.PerlinNoise(p.x * 0.21f + 5f, p.y * 0.21f + 11f);
+            if (dist < r) return true;
+            if (sprite.StartsWith("tree_") && Hash01(p) > (dist - r) / 6f) return true;
+        }
+        return false;
+    }
+
+    /// <summary>자리마다 정해진 0 ~ 1 (난수 차례를 건드리지 않는 거르기용).</summary>
+    public static float Hash01(Vector2 p)
+    {
+        float h = Mathf.Sin(p.x * 12.9898f + p.y * 78.233f) * 43758.5453f;
+        return h - Mathf.Floor(h);
+    }
+
     public static (Vector2 c, Vector2 size, bool alongX)[] FieldsOf(int chapter) => chapter == 0 ? Chapter0Fields : System.Array.Empty<(Vector2, Vector2, bool)>();
 
     public static readonly float[] Chapter0PathHalfWidths = { 3.4f, 2.8f, 2.8f, 2.8f, 2.8f, 3.1f, 2.8f, 1.69f, 2.04f, 1.83f, 2.04f, 1.78f, 1.81f, 1.68f, 2.03f, 2.03f, 1.75f, 1.87f, 1.76f, 1.71f, 1.78f, 1.79f, 1.83f, 1.85f, 1.85f, 1.85f, 1.85f, 1.75f, 2.6f, 2f, 2f, 1.8f, 1.8f, 1.8f, 1.8f, 1.8f, 1.8f, 1.8f, 1.8f, 1.5f, 1.8f, 1.8f, 1.5f, 1.5f, 1.8f, 1.5f, 1.5f, 1.5f, 1.5f, 1.8f, 1.5f, 1.5f, 1.5f, 1.5f };
@@ -400,8 +426,8 @@ public static class PixelDress
             return;
         if (LockSiteTable.InAnySite(c.Map, new Vector2(p.x, p.z), 1.2f))
             return;   // 집(잠긴 곳 · 열린 집) 자리 · 문 앞은 비운다 (결정 2-149)
-        if (NearDock(c.Map.Chapter, new Vector2(p.x, p.z), 12f))
-            return;   // 나루 둘레는 비운다 (결정 2-166)
+        if (DockClear(c.Map.Chapter, sprite, new Vector2(p.x, p.z)))
+            return;   // 나루 둘레는 비운다 (결정 2-166 · 2-184 가장자리는 들쭉날쭉 · 차츰 성기게)
         if (!SitsRight(c.Map, sprite, new Vector2(p.x, p.z)))
             return;   // 결정 2-179 — 있어야 할 곳에만
         c.Cards.Add((sprite, p, PpmOf(sprite), c.R < 0.5f));   // scale 은 쓰지 않는다 — 크기를 흔들면 도트 굵기가 다시 제각각이 된다
@@ -538,9 +564,12 @@ public static class PixelDress
                 if (c.Map.Chapter != 0)
                     AddFixed(c, b.Size.x > b.Size.z * 1.5f ? "story_barn" : "story_mill", new Vector3(b.Center.x, 0f, b.Center.y - b.Size.z * 0.5f - 0.2f));
                 // 집 둘레 살림 — 장독은 벽에 붙여 무리로, 장작은 문 옆, 수레 · 광주리는 마당 한쪽.
-                Group(c, center + new Vector3(-b.Size.x * 0.5f - 1.0f, 0f, b.Size.z * 0.1f), 0.7f, c.Rnd.Next(2, 4), Jars);
-                Group(c, center + new Vector3(b.Size.x * 0.5f + 1.1f, 0f, -b.Size.z * 0.35f), 0.6f, 2, Woodpile);
-                Group(c, center + new Vector3(b.Size.x * 0.3f, 0f, -b.Size.z * 0.5f - 2.4f), 0.9f, 2, Yard);
+                Group(c, center + new Vector3(-b.Size.x * 0.5f - 1.5f, 0f, b.Size.z * 0.1f), 0.7f, c.Rnd.Next(2, 4), Jars);
+                Group(c, center + new Vector3(b.Size.x * 0.5f + 2.4f, 0f, -b.Size.z * 0.5f - 1.0f), 0.6f, 2, Woodpile);   // 장작은 앞 모서리 곁 — 앞벽보다 남쪽이라 지붕에 안 가린다
+                // 수레 · 광주리는 동쪽 옆벽 곁 — 문(남쪽 벽 가운데) 앞에 두니 수레가 문을 막았다 (사용자 12-03 「소품 배치도 엉망」).
+                // 옆벽 뒤편(북쪽)은 55° 로 내려다볼 때 처마 · 지붕 뒤에 반쯤 가려 무엇인지 안 읽혀(12-03 화면 검증), 옆벽 앞쪽 절반 · 처마에서 2m 밖으로.
+                // 장독 · 장작도 처마(약 0.5m) 밑에 들지 않게 벽에서 1.5m 넘게 띄운다.
+                Group(c, center + new Vector3(b.Size.x * 0.5f + 3.6f, 0f, -b.Size.z * 0.3f), 0.9f, 2, Yard);
                 break;
         }
     }
@@ -811,11 +840,11 @@ public static class PixelDress
                 if (sd >= 0f)   // 덩어리 밖으로 번진 대 — 길 · 공터 · 물 위엔 세우지 않는다
                 {
                     DressPlan.Spot spot = DressPlan.Classify(c.Map, q);
-                    if (spot is DressPlan.Spot.Clearing or DressPlan.Spot.Path or DressPlan.Spot.Water || c.Map.IsBlocked(p, 0.3f)) continue;
+                    if (spot is DressPlan.Spot.Clearing or DressPlan.Spot.Path or DressPlan.Spot.Water || c.Map.IsBlocked(p, 0.3f) || BuildingYard(c.Map, p)) continue;
                 }
                 Add(c, big[c.Rnd.Next(big.Length)], p);
             }
-            else if (sd < edge + 2.5f && c.R < 0.35f && Free(c, q, 0.9f))
+            else if (sd < edge + 2.5f && c.R < 0.35f && Free(c, q, 0.9f) && !BuildingYard(c.Map, p))
             {
                 DressPlan.Spot spot = DressPlan.Classify(c.Map, q);
                 if (spot is DressPlan.Spot.Wild or DressPlan.Spot.Rim or DressPlan.Spot.PathEdge)
@@ -840,7 +869,7 @@ public static class PixelDress
             if (out_ <= 0f || out_ > depth) continue;
             var q = new Vector2(p.x, p.z);
             DressPlan.Spot spot = DressPlan.Classify(c.Map, q);
-            if (spot is DressPlan.Spot.Clearing or DressPlan.Spot.Path or DressPlan.Spot.Water || c.Map.IsBlocked(p, 0.3f))
+            if (spot is DressPlan.Spot.Clearing or DressPlan.Spot.Path or DressPlan.Spot.Water || c.Map.IsBlocked(p, 0.3f) || BuildingYard(c.Map, p))
                 continue;
             float n = Mathf.PerlinNoise(p.x * 0.13f + 17f, p.z * 0.13f + 29f);
             float keep = (1f - out_ / depth) * (strength + n);
@@ -856,6 +885,22 @@ public static class PixelDress
         float edge = Mathf.Min(b.Size.x * 0.5f - Mathf.Abs(p.x - b.Center.x), b.Size.z * 0.5f - Mathf.Abs(p.z - b.Center.y));
         float n = Mathf.PerlinNoise(p.x * 0.16f + 5f, p.z * 0.16f + 41f);
         return edge > depth * n;
+    }
+
+    /// <summary>
+    /// 건물 덩어리(0장 헛간 · 방앗간)의 둘레 2m · 문 앞마당(남쪽, 건물 폭 + 양옆 2.5m, 깊이 7m)인가 — 숲 · 대숲이 덩어리 밖으로 번질 때 비운다.
+    /// 헛간 남쪽 숲 덩어리의 나무가 걸을 수 있는 헛간 앞마당까지 번져 문을 가렸다 (2026-12-03 화면 검증 · 사용자 「소품 배치도 엉망」).
+    /// </summary>
+    public static bool BuildingYard(ChapterMap map, Vector3 p)
+    {
+        foreach (MapBlock b in map.Blocks)
+        {
+            if (b.Kind != MapBlockKind.Building) continue;
+            if (b.Contains(p, 2f)) return true;
+            float front = b.Center.y - b.Size.z * 0.5f;
+            if (Mathf.Abs(p.x - b.Center.x) < b.Size.x * 0.5f + 2.5f && p.z < front && p.z > front - 7f) return true;
+        }
+        return false;
     }
 
     private static bool Near(ChapterMap map, Vector3 p, float r)

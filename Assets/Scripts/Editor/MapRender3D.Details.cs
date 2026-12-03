@@ -80,7 +80,67 @@ public sealed partial class MapRender3D
                 if (x > 0 && y < h - 1) v = Mathf.Min(v, d[i + w - 1] + 1.414f);
                 d[i] = v;
             }
+        ExactSeaDist(coast, l1, d, w, h);
         seaDist = d;
+    }
+
+    /// <summary>
+    /// 결정 2-185 (할 일 「해안선 곧은 모서리」) — 모따기 거리(8방향)는 등고선이 팔각형 곧은 변으로 꺾이고, 땅 칸이 모두 0 이라
+    /// 물가 선이 1m 칸 줄을 따라 각졌다. 바닷가 45m 안은 해안선을 두 번 깎아 다듬은 곡선까지의 실제 거리로 바꾸고, 땅 안은 음수로 둔다.
+    /// 해안선 자체(땅 · 바다 가름 · 물 칸 지도 · 도트 바닥)는 그대로다.
+    /// </summary>
+    private void ExactSeaDist(Vector2[] coast, bool[] land1, float[] d, int w, int h)
+    {
+        // 다듬은 해안선 (Chaikin 두 번, 닫힌 선)
+        var pts = new List<Vector2>(coast);
+        for (int it = 0; it < 2; it++)
+        {
+            var nx = new List<Vector2>(pts.Count * 2);
+            for (int k = 0; k < pts.Count; k++)
+            {
+                Vector2 a = pts[k], b = pts[(k + 1) % pts.Count];
+                nx.Add(Vector2.Lerp(a, b, 0.25f)); nx.Add(Vector2.Lerp(a, b, 0.75f));
+            }
+            pts = nx;
+        }
+        // 8m 바구니
+        const float B = 8f;
+        int bw = Mathf.CeilToInt(w / B) + 1, bh = Mathf.CeilToInt(h / B) + 1;
+        var buckets = new List<int>[bw * bh];
+        float ox = map.HalfSize.x, oz = map.HalfSize.y;
+        for (int k = 0; k < pts.Count; k++)
+        {
+            Vector2 a = pts[k], b = pts[(k + 1) % pts.Count];
+            int x0 = Mathf.Clamp(Mathf.FloorToInt((Mathf.Min(a.x, b.x) + ox) / B), 0, bw - 1), x1 = Mathf.Clamp(Mathf.FloorToInt((Mathf.Max(a.x, b.x) + ox) / B), 0, bw - 1);
+            int z0 = Mathf.Clamp(Mathf.FloorToInt((Mathf.Min(a.y, b.y) + oz) / B), 0, bh - 1), z1 = Mathf.Clamp(Mathf.FloorToInt((Mathf.Max(a.y, b.y) + oz) / B), 0, bh - 1);
+            for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++) (buckets[z * bw + x] ??= new List<int>()).Add(k);
+        }
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                int i = y * w + x;
+                bool isLand = land1[i];
+                float reach = isLand ? 6f : 45f;
+                if (!isLand && d[i] > reach) continue;
+                var p = new Vector2(x + 0.5f - ox, y + 0.5f - oz);
+                int bx = Mathf.FloorToInt((p.x + ox) / B), bz = Mathf.FloorToInt((p.y + oz) / B), r = Mathf.CeilToInt(reach / B);
+                float best = reach * reach;
+                for (int z = Mathf.Max(0, bz - r); z <= Mathf.Min(bh - 1, bz + r); z++)
+                    for (int xx = Mathf.Max(0, bx - r); xx <= Mathf.Min(bw - 1, bx + r); xx++)
+                    {
+                        List<int> lst = buckets[z * bw + xx];
+                        if (lst == null) continue;
+                        foreach (int k in lst)
+                        {
+                            Vector2 a = pts[k], ab = pts[(k + 1) % pts.Count] - a;
+                            float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / Mathf.Max(1e-6f, ab.sqrMagnitude));
+                            float dd = (a + ab * t - p).sqrMagnitude;
+                            if (dd < best) best = dd;
+                        }
+                    }
+                float dist = Mathf.Sqrt(best);
+                d[i] = isLand ? -dist : dist;
+            }
     }
 
     /// <summary>땅에서 떨어진 거리(m) — 해안선이 없으면 늘 0.</summary>
@@ -414,7 +474,8 @@ public sealed partial class MapRender3D
             for (int x = 0; x < w; x++)
             {
                 var q = new Vector2(x0 + (x + 0.5f) * cell, z0 + (y + 0.5f) * cell);
-                if (!(IsSea(q) || F.Water[Idx(q)] + 0.1f < 0f)) continue;
+                // 결정 2-185 — 바다 거리를 실제 거리로 바꾼 뒤에도 해안선 다각형 밖은 늘 막는다 (옛 모따기 거리는 다각형 밖이면 늘 1m 넘었다)
+                if (!(IsSea(q) || !OnLand(q) || F.Water[Idx(q)] + 0.1f < 0f)) continue;
                 int i = y * w + x;
                 bits[i >> 3] |= (byte)(1 << (i & 7));
                 wet++;
@@ -444,13 +505,14 @@ public sealed partial class MapRender3D
         for (int k = 0; k < FreshBands.Length; k++)
         {
             float depth = FreshBands[k].depth;
-            n += Contour(0.75f, q => IsSea(q) ? 1f : F.Water[Idx(q)] + depth, FreshBands[k].col, lakeY + k * 0.002f);
+            // 결정 2-185 — 바다에 닿는 곳은 「바다면 1」로 값을 끊지 않고 바다 거리와 이어지게 (냇물 하구가 칸 줄을 따라 네모로 잘렸다)
+            n += Contour(0.75f, q => seaDist != null ? Mathf.Max(F.Water[Idx(q)] + depth, SeaDist(q) - 0.5f) : F.Water[Idx(q)] + depth, FreshBands[k].col, lakeY + k * 0.002f);
         }
         if (seaDist != null)
             for (int k = 0; k < SeaBands.Length; k++)
             {
                 float depth = SeaBands[k].depth;
-                n += Contour(1.5f, q => depth - SeaDist(q), SeaBands[k].col, 0.05f + k * 0.002f);
+                n += Contour(k < 3 ? 0.75f : 1.5f, q => depth - SeaDist(q), SeaBands[k].col, 0.05f + k * 0.002f);   // 결정 2-185 — 물가 가까운 띠 셋은 민물처럼 0.75m 칸
             }
         return n;
     }
@@ -893,14 +955,14 @@ public sealed partial class MapRender3D
                 float ang = Rf(0f, Mathf.PI * 2f);
                 Vector2 p = j + new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * Rf(4.5f, 7f);
                 if (!Open(p, 0.8f)) continue;
-                Vector2 o = new Vector2(Mathf.Cos(ang + 1.57f), Mathf.Sin(ang + 1.57f)) * 0.9f;
                 Burn(6);   // 옛 머리 덩이 둘의 배치 난수 차례
                 // 결정 2-173 — 장승은 갈림길마다가 아니라 마을 어귀에만(참고 길가_장승: 마을 들머리 길가에 한 쌍) · 쌍끼리 70m 넘게 떨어져
                 // 결정 2-178 — 물가(나루 곁)에는 세우지 않고, 마을로 드는 길 양쪽에 마주 세운다(풀숲에 아무 방향으로 선 기둥은 쓰임이 안 읽혔다)
                 if (NearVillage(j, 12f, 45f) && F.Water[Idx(j)] > 14f && Spaced(jangseungs, j, 70f))
                 {
-                    if (GatePosts(j, out Vector2 ga, out Vector2 gb)) { Sprite("jangseung", ga); Sprite("jangseung", gb); }
-                    else { Sprite("jangseung", p + o); Sprite("jangseung", p - o); }   // 천하대장군 · 지하여장군 한 쌍 — 도트 그림 (결정 2-177)
+                    // 결정 2-184 — 길 양쪽 자리를 못 찾으면 세우지 않는다. 예전엔 풀밭에 0.9m 간격으로 세워 북쪽 잔교 곁에서 둘이 화면에 앞뒤로 겹쳤다
+                    if (GatePosts(j, out Vector2 ga, out Vector2 gb)) { Sprite("jangseung", ga); Sprite("jangseung", gb); Debug.Log($"[MapRender3D] 장승 한 쌍 갈림길 ({j.x:0.0},{j.y:0.0}) → ({ga.x:0.0},{ga.y:0.0}) · ({gb.x:0.0},{gb.y:0.0})"); }
+                    else Debug.Log($"[MapRender3D] 장승 한 쌍 갈림길 ({j.x:0.0},{j.y:0.0}) — 길 양쪽 자리가 없어 세우지 않음");
                     n++;
                 }
                 break;
@@ -949,17 +1011,23 @@ public sealed partial class MapRender3D
             for (int i = 0; i < line.Length; i++) { float d = (line[i] - j).sqrMagnitude; if (d < nd) { nd = d; ni = i; } }
             if (ni < 0) continue;
             foreach (int step in new[] { -1, 1 })
+            // 길을 따라 6m — 막혔으면 5 · 7 · 8 · 9m, 길 가에서 1.3 · 1.8m 도 본다 (결정 2-184)
+            foreach (float far in new[] { 6f, 5f, 7f, 8f, 9f })
             {
-                // 길을 따라 6m
                 int i = ni; float acc = 0f;
-                while (i + step >= 0 && i + step < line.Length && acc < 6f) { acc += (line[i + step] - line[i]).magnitude; i += step; }
+                while (i + step >= 0 && i + step < line.Length && acc < far) { acc += (line[i + step] - line[i]).magnitude; i += step; }
                 if (acc < 4f) continue;
                 Vector2 q = line[i], tan = (line[i] - line[i - step]).normalized;
                 float score = Vector2.Dot((q - j).normalized, dv);
                 if (score <= best) continue;
-                Vector2 side = new Vector2(-tan.y, tan.x) * (roadHw[k] + 1.3f);
-                if (!Open(q + side, 0.4f) || !Open(q - side, 0.4f)) continue;
-                best = score; a = q + side; b = q - side; found = true;
+                bool ok = false;
+                foreach (float gap in new[] { 1.3f, 1.8f })
+                {
+                    Vector2 side = new Vector2(-tan.y, tan.x) * (roadHw[k] + gap);
+                    if (!Open(q + side, 0.4f) || !Open(q - side, 0.4f)) continue;
+                    best = score; a = q + side; b = q - side; found = true; ok = true; break;
+                }
+                if (ok) break;
             }
         }
         return found && best > 0.2f;
