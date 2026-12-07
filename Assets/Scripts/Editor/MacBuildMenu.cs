@@ -53,10 +53,22 @@ public static class MacBuildMenu
             options = BuildOptions.Development,
         };
 
+        // 2026-12-07 — 지금 대상(iOS)인 채로 맥을 뽑으면 URP 셰이더 거르기가 iOS 품질 단계(Mobile 렌더러, SSAO 없음)를 보고
+        // SSAO 셰이더를 빼 버려, 맥 앱에서 「ScreenSpaceAmbientOcclusion 자원 없음」이 매 프레임 나며 화면이 검었다.
+        // 빌드 동안만 대상을 맥으로 바꾸고 끝나면 되돌린다 (폰 빌드는 iOS 대상을 그대로 쓴다).
+        BuildTarget before = EditorUserBuildSettings.activeBuildTarget;
+        BuildTargetGroup beforeGroup = BuildPipeline.GetBuildTargetGroup(before);
+        if (before != BuildTarget.StandaloneOSX)
+            EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Standalone, BuildTarget.StandaloneOSX);
+
         BuildReport report = BuildPipeline.BuildPlayer(options);
         BuildSummary s = report.summary;
 
+        if (before != BuildTarget.StandaloneOSX)
+            EditorUserBuildSettings.SwitchActiveBuildTarget(beforeGroup, before);
+
         var sb = new StringBuilder();
+        sb.AppendLine($"대상: 빌드 동안 {BuildTarget.StandaloneOSX} · 끝나고 {EditorUserBuildSettings.activeBuildTarget}");
         sb.AppendLine($"결과: {s.result} · {s.totalTime.TotalMinutes:F1}분 · 오류 {s.totalErrors} · 경고 {s.totalWarnings} · 크기 {s.totalSize / (1024f * 1024f):F0}MB");
         if (s.result == BuildResult.Succeeded) sb.AppendLine($"앱: {AppPath}");
         foreach (BuildStep step in report.steps)

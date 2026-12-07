@@ -84,6 +84,9 @@ public static class IOSBuildMenu
 
         Write(LastReportPath, $"빌드 중… {DateTime.Now:HH:mm:ss} 시작\n" + Describe());
 
+        // 2026-12-07 — 대상이 다른 플랫폼(맥 등)인 채로 뽑으면 URP 셰이더 거르기가 그 플랫폼 품질 단계를 보고 셰이더를 잘못 뺀다 (맥 앱이 SSAO 자원 없음으로 검었다)
+        if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.iOS)
+            EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.iOS, BuildTarget.iOS);
         BuildReport report = BuildPipeline.BuildPlayer(options);
         BuildSummary s = report.summary;
 
