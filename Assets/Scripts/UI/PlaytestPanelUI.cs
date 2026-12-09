@@ -21,51 +21,90 @@ public class PlaytestPanelUI : MonoBehaviour
     private GameObject toggle;
     private Text output;
 
-    private static readonly (string label, System.Func<string> action)[] Actions =
+    /// <summary>
+    /// 【탭으로 나눈다】 (2026-12-07 사용자 「디버그에 좀 기능들을 깔끔하게 정리해봐 지금 너무 난잡해」)
+    /// 예전엔 버튼 38개가 한 격자에 섞여 무엇이 어디 있는지 찾기 어려웠다. 쓰임별 여섯 탭, 탭마다 12개 이하.
+    /// 이름표가 상태를 보여 줘야 하는 버튼(이동 속도)은 label 을 함수로 둔다.
+    /// </summary>
+    public readonly struct Entry
     {
-        ("티어1 한 벌",   PlaytestActions.GiveStarterKit),
-        ("티어6 한 벌",   PlaytestActions.GiveEndgameKit),
-        ("무기 전부",     PlaytestActions.GiveAllWeapons),
-        ("탄 한 묶음",    PlaytestActions.GiveAmmo),
-        ("튜토리얼 끝내기", PlaytestActions.FinishTutorial),
-        ("각인 전부",     PlaytestActions.GiveAllImprints),
-        ("젬 전부",       PlaytestActions.GiveAllGems),
-        ("수분·에너지 절반", PlaytestActions.HalveSurvival),
-        ("탈수·허기 즉시",   PlaytestActions.EmptySurvival),
-        ("수분·에너지 가득", PlaytestActions.RefillSurvival),
-        ("레벨 +1",  PlaytestActions.RaiseLevel),
-        ("겹치는 재료",   PlaytestActions.GiveStackables),
-        ("소모품 한 벌",  PlaytestActions.GiveConsumables),
-        ("가방 채우기",   PlaytestActions.FillBag),
-        ("가방 비우기",   PlaytestActions.ClearBag),
-        ("즉시 철수",     PlaytestActions.ExtractNow),
-        ("건설 재료 지급", PlaytestActions.GiveBuildingMaterials),
-        ("건물 목록 열기", PlaytestActions.OpenBuildingScreen),
-        ("창고 열기",     PlaytestActions.OpenStash),
-        ("잡화 가게 열기", PlaytestActions.OpenShop),
-        ("골드 +5000",  PlaytestActions.GiveGold),
-        ("상점 재고 채우기", PlaytestActions.RestockShop),
-        ("지금 저장",     PlaytestActions.SaveNow),
-        ("세이브 불러오기", PlaytestActions.LoadNow),
-        ("세이브 지우기", PlaytestActions.WipeSave),
-        ("체력 회복",     PlaytestActions.HealSelf),
-        ("적 생성 시작",  PlaytestActions.StartSpawning),
-        ("적 생성 정지",  PlaytestActions.StopSpawning),
-        ("모든 적 제거",  PlaytestActions.KillAllEnemies),
-        ("현재 능력치",   PlaytestActions.DumpStats),
-        ("현재 젬 빌드",  PlaytestActions.DumpBuild),
-        ("냉각 6 → 동결", () => PlaytestActions.StackOnNearest(StatusEffectType.Chill, 6)),
-        ("감전 6 → 마비", () => PlaytestActions.StackOnNearest(StatusEffectType.Shock, 6)),
-        ("중독 10 → 부식", () => PlaytestActions.StackOnNearest(StatusEffectType.Poison, 10)),
+        public readonly System.Func<string> Label;
+        public readonly System.Func<string> Action;
+        /// <summary>켜져 있음(기본값이 아님) — 버튼을 경고 색으로. 이동 속도가 ×1 이 아닐 때 한눈에 보이게.</summary>
+        public readonly System.Func<bool> On;
+        public Entry(string label, System.Func<string> action) { Label = () => label; Action = action; On = null; }
+        public Entry(System.Func<string> label, System.Func<string> action, System.Func<bool> on = null) { Label = label; Action = action; On = on; }
+    }
 
-        // 위 셋은 【가장 가까운 적】에게 건다. 화면 좌상단의 상태이상 줄은
-        // 【내】 상태를 보여 주므로, 적에게 걸어서는 줄이 뜨지 않는다.
-        // 그 줄을 확인하려면 아래 둘을 쓴다.
-        ("내게 기본 6종",     PlaytestActions.StackAllOnSelf),
-        ("내게 위험 상태 3종", PlaytestActions.CriticalOnSelf),
-        ("내게 냉각 6 → 동결", () => PlaytestActions.StackOnSelf(StatusEffectType.Chill, 6)),
-        ("내 상태이상 해제",  PlaytestActions.ClearStatusOnSelf)
+    public static readonly (string name, Entry[] entries)[] Tabs =
+    {
+        ("플레이어", new[]
+        {
+            new Entry(() => PlaytestActions.SpeedLabel, PlaytestActions.CycleMoveSpeed, () => PlayerMovement.DebugSpeedScale != 1f),
+            new Entry("체력 회복",     PlaytestActions.HealSelf),
+            new Entry("레벨 +1",       PlaytestActions.RaiseLevel),
+            new Entry("골드 +5000",    PlaytestActions.GiveGold),
+            new Entry("현재 능력치",   PlaytestActions.DumpStats),
+            new Entry("현재 젬 빌드",  PlaytestActions.DumpBuild),
+        }),
+        ("장비 · 아이템", new[]
+        {
+            new Entry("티어1 한 벌",   PlaytestActions.GiveStarterKit),
+            new Entry("티어6 한 벌",   PlaytestActions.GiveEndgameKit),
+            new Entry("무기 전부",     PlaytestActions.GiveAllWeapons),
+            new Entry("탄 한 묶음",    PlaytestActions.GiveAmmo),
+            new Entry("각인 전부",     PlaytestActions.GiveAllImprints),
+            new Entry("젬 전부",       PlaytestActions.GiveAllGems),
+            new Entry("겹치는 재료",   PlaytestActions.GiveStackables),
+            new Entry("소모품 한 벌",  PlaytestActions.GiveConsumables),
+            new Entry("가방 채우기",   PlaytestActions.FillBag),
+            new Entry("가방 비우기",   PlaytestActions.ClearBag),
+        }),
+        ("생존", new[]
+        {
+            new Entry("수분·에너지 가득", PlaytestActions.RefillSurvival),
+            new Entry("수분·에너지 절반", PlaytestActions.HalveSurvival),
+            new Entry("탈수·허기 즉시",   PlaytestActions.EmptySurvival),
+        }),
+        ("판 · 적", new[]
+        {
+            new Entry("적 생성 시작",  PlaytestActions.StartSpawning),
+            new Entry("적 생성 정지",  PlaytestActions.StopSpawning),
+            new Entry("모든 적 제거",  PlaytestActions.KillAllEnemies),
+            new Entry("즉시 철수",     PlaytestActions.ExtractNow),
+            new Entry("튜토리얼 끝내기", PlaytestActions.FinishTutorial),
+        }),
+        // 위 셋은 【가장 가까운 적】에게 건다. 화면 좌상단의 상태이상 줄은 【내】 상태를 보여 주므로,
+        // 적에게 걸어서는 줄이 뜨지 않는다. 그 줄을 확인하려면 「내게 …」를 쓴다.
+        ("상태이상", new[]
+        {
+            new Entry("적: 냉각 6 → 동결", () => PlaytestActions.StackOnNearest(StatusEffectType.Chill, 6)),
+            new Entry("적: 감전 6 → 마비", () => PlaytestActions.StackOnNearest(StatusEffectType.Shock, 6)),
+            new Entry("적: 중독 10 → 부식", () => PlaytestActions.StackOnNearest(StatusEffectType.Poison, 10)),
+            new Entry("내게 기본 6종",     PlaytestActions.StackAllOnSelf),
+            new Entry("내게 위험 상태 3종", PlaytestActions.CriticalOnSelf),
+            new Entry("내게 냉각 6 → 동결", () => PlaytestActions.StackOnSelf(StatusEffectType.Chill, 6)),
+            new Entry("내 상태이상 해제",  PlaytestActions.ClearStatusOnSelf),
+        }),
+        ("소굴 · 저장", new[]
+        {
+            new Entry("창고 열기",       PlaytestActions.OpenStash),
+            new Entry("잡화 가게 열기",  PlaytestActions.OpenShop),
+            new Entry("상점 재고 채우기", PlaytestActions.RestockShop),
+            new Entry("건물 목록 열기",  PlaytestActions.OpenBuildingScreen),
+            new Entry("건설 재료 지급",  PlaytestActions.GiveBuildingMaterials),
+            new Entry("지금 저장",       PlaytestActions.SaveNow),
+            new Entry("세이브 불러오기", PlaytestActions.LoadNow),
+            new Entry("세이브 지우기",   PlaytestActions.WipeSave),
+        }),
     };
+
+    /// <summary>마지막으로 본 탭 — 다시 열면 그 탭.</summary>
+    private static int currentTab;
+    private RectTransform tabBar, grid;
+
+    /// <summary>탭마다 격자 줄 수를 같게(4줄 · 12칸) — 탭을 바꿔도 버튼 크기가 같다.</summary>
+    private const int Rows = 4;
 
     private const int Columns = 3;
 
@@ -113,8 +152,8 @@ public class PlaytestPanelUI : MonoBehaviour
 
         // 패널은 뒤가 비치면 글자가 안 읽힌다. 유리 중에서도 짙은 쪽을 쓴다.
         panel = UIFactory.CreateGlass("PlaytestPanel", safe,
-            new Color(0.10f, 0.13f, 0.19f, 0.88f),
-            new Vector2(0.12f, 0.06f), new Vector2(0.88f, 0.94f),
+            new Color(0.10f, 0.13f, 0.19f, 1f),   // 2026-12-07 — 반투명(0.88 · 0.97)은 뒤 퀘스트 카드 · 무기 칸 글자가 탭 · 결과 칸 뒤로 비쳤다
+            new Vector2(0.12f, 0.13f), new Vector2(0.88f, 0.94f),   // 아래 0.13 — 단축칸(1~8)에 걸치지 않게
             UIFactory.RadiusLarge).gameObject;
 
         BuildPanelCanvas(panel);
@@ -219,20 +258,37 @@ public class PlaytestPanelUI : MonoBehaviour
 
     private void BuildButtons(RectTransform box)
     {
-        RectTransform grid = UIFactory.CreateRegion("Buttons", box,
-            new Vector2(0.03f, 0.28f), new Vector2(0.97f, 0.90f));
+        tabBar = UIFactory.CreateRegion("Tabs", box,
+            new Vector2(0.03f, 0.83f), new Vector2(0.97f, 0.905f));
+        grid = UIFactory.CreateRegion("Buttons", box,
+            new Vector2(0.03f, 0.28f), new Vector2(0.97f, 0.815f));
+        ShowTab(currentTab);
+    }
 
-        int rows = Mathf.CeilToInt(Actions.Length / (float)Columns);
+    /// <summary>탭 줄과 그 탭의 버튼을 다시 그린다 (고른 탭은 밝은 색).</summary>
+    private void ShowTab(int tab)
+    {
+        currentTab = Mathf.Clamp(tab, 0, Tabs.Length - 1);
 
-        for (int i = 0; i < Actions.Length; i++)
+        for (int i = tabBar.childCount - 1; i >= 0; i--) Destroy(tabBar.GetChild(i).gameObject);
+        for (int i = grid.childCount - 1; i >= 0; i--) Destroy(grid.GetChild(i).gameObject);
+
+        for (int t = 0; t < Tabs.Length; t++)
         {
-            UIFactory.GetCellAnchors(i, Columns, rows, 0.008f,
-                out Vector2 min, out Vector2 max);
+            UIFactory.GetCellAnchors(t, Tabs.Length, 1, 0.006f, out Vector2 min, out Vector2 max);
+            int index = t;
+            UIFactory.CreateButton(tabBar, Tabs[t].name, min, max,
+                t == currentTab ? UIPalette.Action : UIPalette.Subtle, () => ShowTab(index), 24, UIFactory.Radius);
+        }
 
-            (string label, System.Func<string> action) entry = Actions[i];
-
-            UIFactory.CreateButton(grid, entry.label, min, max,
-                UIPalette.Action, () => Run(entry.action), 25);
+        Entry[] entries = Tabs[currentTab].entries;
+        for (int i = 0; i < entries.Length; i++)
+        {
+            UIFactory.GetCellAnchors(i, Columns, Rows, 0.008f, out Vector2 min, out Vector2 max);
+            Entry entry = entries[i];
+            bool on = entry.On != null && entry.On();
+            UIFactory.CreateButton(grid, entry.Label(), min, max,
+                on ? UIPalette.Warning : UIPalette.Action, () => { Run(entry.Action); ShowTab(currentTab); }, 25);
         }
     }
 

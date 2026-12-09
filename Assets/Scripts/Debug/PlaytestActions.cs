@@ -22,6 +22,20 @@ public static class PlaytestActions
     private const string NoCatalog =
         "검증 카탈로그가 없습니다. 에디터에서 「Dokkaebi/Playtest/검증 카탈로그 생성」을 실행한 뒤 다시 빌드하십시오.";
 
+    // ── 이동 속도 (2026-12-07) ────────────────────────────────────────
+
+    /// <summary>디버그 이동 속도 차례 — 누를 때마다 다음 값, 끝에서 ×1 로.</summary>
+    public static readonly float[] SpeedSteps = { 1f, 1.5f, 2f, 3f };
+
+    public static string SpeedLabel => $"이동 속도 ×{PlayerMovement.DebugSpeedScale:0.#}";
+
+    public static string CycleMoveSpeed()
+    {
+        int i = System.Array.IndexOf(SpeedSteps, PlayerMovement.DebugSpeedScale);
+        PlayerMovement.DebugSpeedScale = SpeedSteps[(i + 1) % SpeedSteps.Length];
+        return $"이동 속도 ×{PlayerMovement.DebugSpeedScale:0.#} — 다시 누르면 다음 배수 (×1 · ×1.5 · ×2 · ×3)";
+    }
+
     // ── 지급 ──────────────────────────────────────────────────────────
 
     private static string Give(IReadOnlyList<ItemDefinition> items, string label)

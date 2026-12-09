@@ -50,7 +50,13 @@ public class PlayerMovement : MonoBehaviour
     /// 이 곱셈이 없던 동안 냉각의 감속도 동결의 정지도, 8-C의 가속·쇠약도
     /// 플레이어에게 전혀 닿지 않았다. 상태 줄에만 떠 있었다.
     /// </summary>
-    public float EffectiveSpeed => moveSpeed * Mathf.Max(0f, SpeedScale) * StatusScale;
+    public float EffectiveSpeed => moveSpeed * Mathf.Max(0f, SpeedScale) * StatusScale * DebugSpeedScale;
+
+    /// <summary>
+    /// 디버그 창의 「이동 속도」 배수 (2026-12-07 사용자 「디버그에 이동속도 빨라지게」) — 넓은 맵을 빨리 둘러보려고.
+    /// 개발 빌드 · 에디터의 디버그 창만 바꾼다. 출시 빌드에서는 늘 1. 씬을 옮겨도 남는다(static).
+    /// </summary>
+    public static float DebugSpeedScale { get; set; } = 1f;
 
     /// <summary>상태이상이 곱하는 속도. 행동 불능이면 0이다.</summary>
     public float StatusScale => health != null ? health.Status.SpeedMultiplier : 1f;
